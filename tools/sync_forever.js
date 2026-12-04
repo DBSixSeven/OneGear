@@ -18,7 +18,7 @@ const MANIFEST_PATH = path.join(__dirname, 'curated_items.json');
 
 const WOWSIMS_RAW = 'https://raw.githubusercontent.com/wowsims/forever/master';
 const AZEROTH_API = 'https://azeroth.wiki/api/forever/items';
-const UA = { 'User-Agent': 'OneGear-DataSync/0.3.0' };
+const UA = { 'User-Agent': 'OneGear-DataSync/0.3.1' };
 
 const args = new Set(process.argv.slice(2));
 const WEIGHTS_ONLY = args.has('--weights-only');

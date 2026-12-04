@@ -16,7 +16,7 @@
 - **Proc, On-Use & Set Bonus Heuristics**: Evaluates equip procs, active trinket/weapon effects, and partial/completed set bonuses alongside primary and secondary stats.
 - **Curated Overrides & Built-in Forever Presets**: Ships with class/spec stat weights and curated item overrides generated from `wowsims/forever` and `azeroth.wiki`.
 - **Bag & Character Upgrade Arrows**: Displays crisp upgrade indicator arrows on bag slots, merchant/bank/loot items, and character gear comparisons.
-- **Polestar-Inspired UI**: Clean minimalist options frame with **Dusk**, **Night**, and **Graphite** theme presets, an integrated Character Frame toggle button, and Blizzard Settings panel integration.
+- **Modern Minimalist UI**: Clean minimalist options frame with **Dusk**, **Night**, and **Graphite** theme presets, an integrated Character Frame toggle button, and Blizzard Settings panel integration.
 - **Custom Scales & Pawn String Support**: Import/export Pawn-compatible stat weight strings or customize scales in-game per specialization.
 
 ## Slash Commands
@@ -53,7 +53,7 @@ OneGear/
 │   └── UpgradeArrows.lua    # Bag/container/UI upgrade arrow overlays
 ├── UI/
 │   ├── Theme.lua            # Dusk / Night / Graphite color tokens & helpers
-│   ├── Options.lua          # Main Polestar-styled configuration frame
+│   ├── Options.lua          # Main configuration frame
 │   ├── CharacterButton.lua  # Character window quick-access button
 │   └── BlizzardSettings.lua # Interface Options / Addon Compartment entry
 └── tools/
@@ -76,4 +76,4 @@ Optional flags:
 
 ## License
 
-Licensed under the [MIT License](LICENSE).
+Licensed under the [GNU General Public License v3.0](LICENSE).

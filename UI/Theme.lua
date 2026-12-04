@@ -43,7 +43,7 @@ Theme.SCHEMES = {
 }
 
 Theme.SHARED = {
-    accent       = { 0.90, 0.73, 0.40, 1.00 }, -- Polestar Gold
+    accent       = { 0.90, 0.73, 0.40, 1.00 }, -- Accent Gold
     accentDim    = { 0.90, 0.73, 0.40, 0.18 },
     accentLine   = { 0.90, 0.73, 0.40, 0.48 },
     success      = { 0.42, 0.85, 0.60, 1.00 },
@@ -222,7 +222,7 @@ function Theme.CreateCard(parent, title)
     return card
 end
 
--- Flat Polestar-style button ("default", "accent", "danger", "ghost")
+-- Flat button ("default", "accent", "danger", "ghost")
 function Theme.CreateButton(parent, text, w, h, variant, onClick)
     local btn = CreateFrame("Button", nil, parent)
     btn:SetSize(w or 90, h or 24)
@@ -417,7 +417,7 @@ function Theme.CreateSwitchRow(parent, label, desc, getter, setter)
     return row
 end
 
--- Flat Polestar slider row
+-- Flat slider row
 function Theme.CreateSliderRow(parent, label, minV, maxV, step, getter, setter, fmt)
     local row = CreateFrame("Frame", nil, parent)
     row:SetHeight(46)

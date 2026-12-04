@@ -627,7 +627,7 @@ local function buildArrowsAndUIPage(panel)
 
     local thLbl = uiCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     thLbl:SetPoint("TOPLEFT", 14, -76)
-    thLbl:SetText("Polestar Color Scheme:")
+    thLbl:SetText("Color Scheme:")
     Theme.ColorText(thLbl, "text")
 
     local thSeg = Theme.CreateSegmented(

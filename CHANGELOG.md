@@ -1,5 +1,10 @@
 # OneGear Changelog
 
+## 0.3.1
+- Switched addon license to GNU General Public License v3.0 (`GPLv3`).
+- Added CurseForge project ID metadata (`## X-Curse-Project-ID: 1850675`).
+- Updated UI color scheme label and removed leftover theme branding references.
+
 ## 0.3.0
 - Added automated Forever data sync pipeline (`tools\sync_forever.js` + `tools\curated_items.json`) pulling spec EP presets & Mechanics constants from `wowsims/forever` and live Forever item effects/fingerprints from Azeroth DB (`azeroth.wiki`).
 - Regenerated `Data\Weights_Forever.lua` (19 specs synced directly from `wowsims/forever` + 14 Forever baseline specs across all 9 classes) and `Data\Overrides_Forever.lua` (Forever-accurate values verified from `azeroth.wiki`, e.g., Briarwood Reed `+15`, Blackhand's Breadth on-use `+5%` Crit, Eye of the Beast on-use `+7%` Spell Hit, Diamond Flask Forever heal, Mark of Tyranny `+620` HP CD).
@@ -7,7 +12,7 @@
 
 ## 0.2.0
 - Created custom **OneGear** logo (`Textures\Logo.tga`) wired into the AddOns list (`## IconTexture`), options sidebar, Character Window button, and Blizzard Settings.
-- Restyled the entire interface in a **Polestar-inspired** dark-navy & gold aesthetic (`UI\Theme.lua`): Dusk / Night / Graphite schemes, 1px crisp hairlines, left sidebar navigation, sky-gradient header band, flat section cards, pill switches, custom sliders, and segmented selectors.
+- Restyled the entire interface in a clean dark-navy & gold aesthetic (`UI\Theme.lua`): Dusk / Night / Graphite schemes, 1px crisp hairlines, left sidebar navigation, sky-gradient header band, flat section cards, pill switches, custom sliders, and segmented selectors.
 - Added **Character Window button** (`UI\CharacterButton.lua`) parented cleanly to `PaperDollItemsFrame` with smart auto-positioning alongside Pawn (`Auto` / `Left` / `Right` / `Hidden`).
 
 ## 0.1.2
