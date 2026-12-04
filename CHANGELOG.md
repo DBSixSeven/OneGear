@@ -1,5 +1,10 @@
 # OneGear Changelog
 
+## 1.0.2
+- **Quest Reward & Vendor Arrows (Blizzard & DaylightUI):** Fixed green upgrade arrows on quest reward windows — now working reliably across Blizzard's quest/log frames as well as **DaylightUI** quest dialogs, quest journal, and vendor windows.
+- **Relic & Spell-Specific Effect Scoring:** Added scoring for Druid Idols, Paladin Librams, Shaman Totems, and spell-specific `Equip:` bonuses (mana/energy/rage cost reduction, ability damage, healing, crit, AP, and duration), plus `+100% (Empty slot)` upgrade detection for empty slots.
+- **Automatic Update Notifications:** OneGear now checks versions silently with guild, party, and raid peers and notifies you once per session when a newer version is available on CurseForge or GitHub.
+
 ## 1.0.1
 - **Smarter Offhand Comparisons with Two-Handed Weapons:** Offhand items now compare against your equipped two-handed weapon instead of showing false `+100%` upgrades and green bag arrows while wearing a 2H weapon.
 - **5 Granular Leveling Weight Brackets (`1–19`, `20–39`, `40–49`, `50–59`, `60`):** Stat priorities now scale smoothly across five level ranges as you level, with the active bracket shown in `/og` and when holding **Shift** on tooltips.

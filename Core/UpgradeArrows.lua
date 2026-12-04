@@ -8,6 +8,8 @@ OG.UpgradeArrows = UpgradeArrows
 local initialized = false
 local baganatorRegistered = false
 local rollFramesHooked = false
+local daylightNpcHooked = false
+local daylightJournalHooked = false
 local retryQueue = {}
 local retryScheduled = false
 local trackedArrows = setmetatable({}, { __mode = "k" })
@@ -21,36 +23,51 @@ local CORNER_ANCHORS = {
     bottom_right = { point = "BOTTOMRIGHT", x = -1, y = 1  },
 }
 
-local function applyArrowStyle(tex, button)
+local function applyArrowStyle(tex, anchor)
     local cfg = Engine.GetConfig()
     local scale = tonumber(cfg.arrowScale) or 1.1
     local corner = CORNER_ANCHORS[cfg.arrowCorner or "top_left"] or CORNER_ANCHORS.top_left
     tex:SetSize(math.floor(14 * scale + 0.5), math.floor(15 * scale + 0.5))
     tex:ClearAllPoints()
-    tex:SetPoint(corner.point, button, corner.point, corner.x, corner.y)
+    tex:SetPoint(corner.point, anchor, corner.point, corner.x, corner.y)
 end
 
-function UpgradeArrows.CreateArrowTexture(parent)
-    local tex = parent:CreateTexture(nil, "OVERLAY", nil, 6)
+function UpgradeArrows.CreateArrowTexture(parent, anchorTarget)
+    local tex = parent:CreateTexture(nil, "OVERLAY", nil, 7)
     tex:SetTexture(ARROW_TEXTURE)
     tex:SetVertexColor(1, 1, 1, 1)
     tex:Hide()
-    applyArrowStyle(tex, parent)
+    applyArrowStyle(tex, anchorTarget or parent)
     trackedArrows[parent] = tex
     return tex
 end
 
-local function ensureArrow(button)
+local function ensureArrow(button, anchorTarget)
     if not button then return nil end
+    if anchorTarget then
+        button._oneGearArrowAnchor = anchorTarget
+    end
+    local anchor = button._oneGearArrowAnchor or button
     if not button._oneGearArrow then
-        button._oneGearArrow = UpgradeArrows.CreateArrowTexture(button)
+        button._oneGearArrow = UpgradeArrows.CreateArrowTexture(button, anchor)
     else
-        applyArrowStyle(button._oneGearArrow, button)
+        applyArrowStyle(button._oneGearArrow, anchor)
     end
     return button._oneGearArrow
 end
 
-local function setButtonUpgrade(button, link, enabled, tooltipData)
+local function resolveIconAnchor(btn)
+    if not btn then return nil end
+    if btn.icon then return btn.icon end
+    if btn.Icon then return btn.Icon end
+    local name = btn.GetName and btn:GetName()
+    if name and _G[name .. "IconTexture"] then
+        return _G[name .. "IconTexture"]
+    end
+    return btn
+end
+
+local function setButtonUpgrade(button, link, enabled, tooltipData, anchorTarget)
     if not button then return end
     if not enabled or not link then
         if button._oneGearArrow then
@@ -62,7 +79,7 @@ local function setButtonUpgrade(button, link, enabled, tooltipData)
     local cfg = Engine.GetConfig()
     local isUp = Engine.IsItemLinkUpgrade(link, cfg.checkLevelForArrows ~= false, tooltipData)
     if isUp == nil then
-        retryQueue[button] = { link = link, enabled = enabled, tooltipData = tooltipData }
+        retryQueue[button] = { link = link, enabled = enabled, tooltipData = tooltipData, anchorTarget = anchorTarget }
         if not retryScheduled and C_Timer and C_Timer.After then
             retryScheduled = true
             C_Timer.After(0.15, function()
@@ -71,7 +88,7 @@ local function setButtonUpgrade(button, link, enabled, tooltipData)
                 retryQueue = {}
                 for btn, info in pairs(pending) do
                     if btn:IsShown() then
-                        setButtonUpgrade(btn, info.link, info.enabled, info.tooltipData)
+                        setButtonUpgrade(btn, info.link, info.enabled, info.tooltipData, info.anchorTarget)
                     end
                 end
             end)
@@ -79,7 +96,7 @@ local function setButtonUpgrade(button, link, enabled, tooltipData)
         return
     end
 
-    local arrow = ensureArrow(button)
+    local arrow = ensureArrow(button, anchorTarget)
     if arrow then
         arrow:SetShown(isUp == true)
     end
@@ -191,44 +208,149 @@ local function registerBaganatorPlugin()
     end
 end
 
--- 3. Quest Rewards
-local function updateQuestRewards()
-    local cfg = Engine.GetConfig()
-    local enabled = cfg.showQuestArrows == true
-    local buttons = (QuestInfoRewardsFrame and QuestInfoRewardsFrame.RewardButtons) or nil
-    local isQuestLog = QuestLogFrame and QuestLogFrame:IsShown()
-
-    local function inspectButton(btn)
-        if not btn or not btn:IsShown() then return end
-        local idx = btn:GetID()
-        local bType = btn.type or "choice"
-        local link = nil
-        if idx and idx > 0 then
-            if isQuestLog and GetQuestLogItemLink then
-                link = GetQuestLogItemLink(bType, idx)
-            elseif GetQuestItemLink then
-                link = GetQuestItemLink(bType, idx)
+-- 3. Quest Rewards (Blizzard Classic/Modern + DaylightUI NPC & Quest Journal)
+local function updateDaylightStackTiles(stack, enabled, getLink)
+    local pool = stack and stack.pools and stack.pools.tile
+    if type(pool) ~= "table" then return end
+    for i = 1, #pool do
+        local tile = pool[i]
+        if tile then
+            if not enabled or not tile:IsShown() or not tile.spec then
+                if tile._oneGearArrow then tile._oneGearArrow:Hide() end
+            else
+                local link = getLink(tile)
+                setButtonUpgrade(tile, link, true, nil, tile.icon or tile.well or tile)
             end
-        end
-        setButtonUpgrade(btn, link, enabled)
-    end
-
-    if buttons then
-        for _, btn in ipairs(buttons) do
-            inspectButton(btn)
-        end
-    else
-        for i = 1, 10 do
-            inspectButton(_G["QuestInfoRewardsFrameQuestInfoItem" .. i] or _G["QuestInfoItem" .. i])
         end
     end
 end
 
+local function extractDaylightSpecLink(tile)
+    local fn = tile.spec and tile.spec.link
+    if type(fn) == "function" then
+        local ok, link = pcall(fn)
+        if ok and type(link) == "string" and link ~= "" then
+            return link
+        end
+    elseif type(fn) == "string" and fn ~= "" then
+        return fn
+    end
+    return nil
+end
+
+local function updateDaylightNpcPage(page)
+    local DUI = _G.DaylightUI
+    local win = DUI and DUI.Npc and DUI.Npc.Window
+    if not (win and page and page.stack) then return end
+    local cfg = Engine.GetConfig()
+    local mode = win.state and win.state.mode
+    local isQuestMode = (mode == "detail" or mode == "reward")
+    local enabled = (cfg.showQuestArrows ~= false) and isQuestMode
+    updateDaylightStackTiles(page.stack, enabled, extractDaylightSpecLink)
+end
+
+local function updateDaylightShopPage(page)
+    if not (page and page.stack) then return end
+    local cfg = Engine.GetConfig()
+    local enabled = (cfg.showMerchantArrows ~= false)
+    updateDaylightStackTiles(page.stack, enabled, function(tile)
+        local it = tile.spec and tile.spec.shopItem
+        if it and not it.buyback and type(it.link) == "string" and it.link ~= "" then
+            return it.link
+        end
+        return nil
+    end)
+end
+
+local function updateDaylightJournalRewards()
+    local jf = _G.DaylightUIQuestJournal
+    if not (jf and jf.quest and jf.quest.stack) then return end
+    local cfg = Engine.GetConfig()
+    local enabled = (cfg.showQuestArrows ~= false) and jf:IsShown() and jf.quest:IsShown()
+    updateDaylightStackTiles(jf.quest.stack, enabled, extractDaylightSpecLink)
+end
+
+local function updateQuestRewards()
+    local cfg = Engine.GetConfig()
+    local enabled = (cfg.showQuestArrows ~= false)
+
+    local function inspectQuestButton(btn, isLog)
+        if not btn then return end
+        if not btn:IsShown() then
+            if btn._oneGearArrow then btn._oneGearArrow:Hide() end
+            return
+        end
+        if btn.objectType and btn.objectType ~= "item" then
+            if btn._oneGearArrow then btn._oneGearArrow:Hide() end
+            return
+        end
+        local idx = btn:GetID()
+        local bType = btn.type or "choice"
+        local link = nil
+        local tipData = nil
+        if idx and idx > 0 then
+            if isLog and GetQuestLogItemLink then
+                link = GetQuestLogItemLink(bType, idx)
+            elseif (not isLog) and GetQuestItemLink then
+                link = GetQuestItemLink(bType, idx)
+            end
+            if link and Compat.GetQuestTooltipData then
+                tipData = Compat.GetQuestTooltipData(isLog, bType, idx)
+            end
+        end
+        setButtonUpgrade(btn, link, enabled, tipData, resolveIconAnchor(btn))
+    end
+
+    -- Modern Blizzard QuestInfoRewardsFrame & MapQuestInfoRewardsFrame
+    local infoIsLog = (QuestInfoFrame and QuestInfoFrame.questLog == true)
+        or not (QuestFrame and QuestFrame:IsShown())
+    if QuestInfoRewardsFrame and QuestInfoRewardsFrame.RewardButtons then
+        for _, btn in ipairs(QuestInfoRewardsFrame.RewardButtons) do
+            inspectQuestButton(btn, infoIsLog)
+        end
+    end
+    if MapQuestInfoRewardsFrame and MapQuestInfoRewardsFrame.RewardButtons then
+        for _, btn in ipairs(MapQuestInfoRewardsFrame.RewardButtons) do
+            inspectQuestButton(btn, true)
+        end
+    end
+
+    -- Classic / Forever & fallback named quest reward buttons
+    for i = 1, 10 do
+        inspectQuestButton(_G["QuestDetailItem" .. i], false)
+        inspectQuestButton(_G["QuestRewardItem" .. i], false)
+        inspectQuestButton(_G["QuestLogItem" .. i], true)
+        if not (QuestInfoRewardsFrame and QuestInfoRewardsFrame.RewardButtons) then
+            inspectQuestButton(_G["QuestInfoRewardsFrameQuestInfoItem" .. i], infoIsLog)
+            inspectQuestButton(_G["QuestInfoItem" .. i], infoIsLog)
+        end
+    end
+
+    -- DaylightUI NPC Quest Window (regular & immersive scene) + Quest Journal
+    local DUI = _G.DaylightUI
+    local npcWin = DUI and DUI.Npc and DUI.Npc.Window
+    if npcWin then
+        local f1 = npcWin.frame and npcWin.frame.pages and npcWin.frame.pages.talk
+        if f1 and npcWin.frame:IsShown() then updateDaylightNpcPage(f1) end
+        local f2 = npcWin.scene and npcWin.scene.pages and npcWin.scene.pages.talk
+        if f2 and npcWin.scene:IsShown() then updateDaylightNpcPage(f2) end
+    end
+    updateDaylightJournalRewards()
+end
+
 -- 4. Merchant Frame
 local function updateMerchantItems()
-    if not MerchantFrame or not MerchantFrame:IsShown() then return end
     local cfg = Engine.GetConfig()
-    local enabled = cfg.showMerchantArrows == true
+    local enabled = (cfg.showMerchantArrows ~= false)
+
+    local DUI = _G.DaylightUI
+    local npcWin = DUI and DUI.Npc and DUI.Npc.Window
+    local shopPage = npcWin and npcWin.frame and npcWin.frame.pages and npcWin.frame.pages.shop
+    if shopPage and npcWin.frame:IsShown() and npcWin.state and npcWin.state.mode == "merchant" then
+        updateDaylightShopPage(shopPage)
+    end
+
+    if not MerchantFrame or not MerchantFrame:IsShown() then return end
     local perPage = MERCHANT_ITEMS_PER_PAGE or 10
     local page = MerchantFrame.page or 1
 
@@ -283,7 +405,7 @@ end
 
 function UpgradeArrows.RefreshAll()
     for btn, tex in pairs(trackedArrows) do
-        applyArrowStyle(tex, btn)
+        applyArrowStyle(tex, btn._oneGearArrowAnchor or btn)
     end
 
     if ContainerFrameCombinedBags and ContainerFrameCombinedBags:IsShown() then
@@ -312,8 +434,49 @@ function UpgradeArrows.GetStatus()
         initialized = initialized,
         baganatorRegistered = baganatorRegistered,
         rollFramesHooked = rollFramesHooked,
+        daylightNpcHooked = daylightNpcHooked,
+        daylightJournalHooked = daylightJournalHooked,
         isDaylightBags = (_G.Baganator and _G.Baganator.DaylightUI) == true,
     }
+end
+
+local function hookDaylightUI()
+    local DUI = _G.DaylightUI
+    if not DUI then return end
+
+    if not daylightNpcHooked and DUI.Npc then
+        if DUI.Npc.Window and type(DUI.Npc.Window.Fill) == "function" then
+            daylightNpcHooked = true
+            hooksecurefunc(DUI.Npc.Window, "Fill", function(page)
+                updateDaylightNpcPage(page)
+                if C_Timer and C_Timer.After then
+                    C_Timer.After(0.05, function() updateDaylightNpcPage(page) end)
+                end
+            end)
+        end
+        if DUI.Npc.Shop and type(DUI.Npc.Shop.Fill) == "function" then
+            hooksecurefunc(DUI.Npc.Shop, "Fill", function(page)
+                updateDaylightShopPage(page)
+                if C_Timer and C_Timer.After then
+                    C_Timer.After(0.05, function() updateDaylightShopPage(page) end)
+                end
+            end)
+        end
+    end
+
+    if not daylightJournalHooked and type(DUI.GetModule) == "function" then
+        local ok, qMod = pcall(DUI.GetModule, DUI, "Quests")
+        local journal = ok and qMod and qMod.ns and qMod.ns.Journal
+        if journal and type(journal.FillQuest) == "function" then
+            daylightJournalHooked = true
+            hooksecurefunc(journal, "FillQuest", function()
+                updateDaylightJournalRewards()
+                if C_Timer and C_Timer.After then
+                    C_Timer.After(0.05, updateDaylightJournalRewards)
+                end
+            end)
+        end
+    end
 end
 
 function UpgradeArrows.Initialize()
@@ -322,12 +485,30 @@ function UpgradeArrows.Initialize()
 
     hookBlizzardBags()
     registerBaganatorPlugin()
-    if not baganatorRegistered and C_Timer and C_Timer.After then
-        C_Timer.After(0.5, registerBaganatorPlugin)
+    hookDaylightUI()
+    if C_Timer and C_Timer.After then
+        if not baganatorRegistered then
+            C_Timer.After(0.5, registerBaganatorPlugin)
+        end
+        if not daylightNpcHooked or not daylightJournalHooked then
+            C_Timer.After(0.5, hookDaylightUI)
+        end
     end
 
     if QuestInfo_Display then
         hooksecurefunc("QuestInfo_Display", updateQuestRewards)
+    end
+    if QuestFrameItems_Update then
+        hooksecurefunc("QuestFrameItems_Update", updateQuestRewards)
+    end
+    if QuestLog_UpdateQuestDetails then
+        hooksecurefunc("QuestLog_UpdateQuestDetails", updateQuestRewards)
+    end
+    if QuestFrameRewardPanel_OnShow then
+        hooksecurefunc("QuestFrameRewardPanel_OnShow", updateQuestRewards)
+    end
+    if QuestFrameDetailPanel_OnShow then
+        hooksecurefunc("QuestFrameDetailPanel_OnShow", updateQuestRewards)
     end
     if MerchantFrame_UpdateMerchantInfo then
         hooksecurefunc("MerchantFrame_UpdateMerchantInfo", updateMerchantItems)
@@ -358,6 +539,10 @@ function UpgradeArrows.Initialize()
     lootFrame:RegisterEvent("LOOT_SLOT_CLEARED")
     lootFrame:RegisterEvent("START_LOOT_ROLL")
     lootFrame:RegisterEvent("CANCEL_LOOT_ROLL")
+    lootFrame:RegisterEvent("QUEST_DETAIL")
+    lootFrame:RegisterEvent("QUEST_COMPLETE")
+    lootFrame:RegisterEvent("QUEST_ITEM_UPDATE")
+    lootFrame:RegisterEvent("QUEST_LOG_UPDATE")
     lootFrame:SetScript("OnEvent", function(_, event)
         if event == "LOOT_OPENED" or event == "LOOT_SLOT_CLEARED" then
             updateLootItems()
@@ -368,6 +553,11 @@ function UpgradeArrows.Initialize()
             end
         elseif event == "CANCEL_LOOT_ROLL" then
             updateGroupLootFrames()
+        elseif event == "QUEST_DETAIL" or event == "QUEST_COMPLETE" or event == "QUEST_ITEM_UPDATE" or event == "QUEST_LOG_UPDATE" then
+            updateQuestRewards()
+            if C_Timer and C_Timer.After then
+                C_Timer.After(0.05, updateQuestRewards)
+            end
         end
     end)
 end

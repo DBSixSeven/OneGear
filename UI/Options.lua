@@ -1170,10 +1170,10 @@ end
 local function runArrowsDiag()
     local cfg = Engine.GetConfig()
     local st = OG.UpgradeArrows and OG.UpgradeArrows.GetStatus and OG.UpgradeArrows.GetStatus() or {}
-    printMsg(string.format("Arrows: init=%s, bagPlugin=%s (DaylightUI=%s), showBags=%s, rollHook=%s, showRolls=%s, minPct=%.1f%%, checkLvl=%s",
+    printMsg(string.format("Arrows: init=%s, bagPlugin=%s (DaylightUI=%s), duiQuest=%s, showBags=%s, rollHook=%s, showRolls=%s, minPct=%.1f%%, checkLvl=%s",
         tostring(st.initialized), tostring(st.baganatorRegistered), tostring(st.isDaylightBags),
-        tostring(cfg.showBagArrows), tostring(st.rollFramesHooked), tostring(cfg.showRollArrows ~= false),
-        cfg.minUpgradePercent or 0.5, tostring(cfg.checkLevelForArrows)))
+        tostring(st.daylightNpcHooked), tostring(cfg.showBagArrows), tostring(st.rollFramesHooked),
+        tostring(cfg.showRollArrows ~= false), cfg.minUpgradePercent or 0.5, tostring(cfg.checkLevelForArrows)))
 
     local level = Compat.GetPlayerLevel()
     local gearCount = 0

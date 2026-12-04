@@ -473,8 +473,9 @@ local function computeComparison(parsed, scale, config, userOverrides, eqSnap, i
 
     if mode == "single" then
         local eq = eqSnap.bySlot[slots[1]]
+        if not eq then return 0, {}, false, "Empty slot" end
         local score = scoreItemStandalone(eq, scale, config, userOverrides)
-        return score, eq and { eq } or {}, false, nil
+        return score, { eq }, false, nil
     elseif mode == "pair" then
         local eq1 = eqSnap.bySlot[slots[1]]
         local eq2 = eqSnap.bySlot[slots[2]]
@@ -578,6 +579,10 @@ function Engine.EvaluateItem(itemLink, tooltipData, isEquippedInspect, tooltipFr
                 deltaPct = ((totalScore - compareScore) / compareScore) * 100
                 isUpgrade = (totalScore > compareScore + 0.05)
             elseif totalScore > 0.05 then
+                deltaPct = 100
+                isUpgrade = true
+            elseif usable and (compareNote == "Empty slot" or compareNote == "Empty OH" or compareNote == "Empty MH")
+                and (parsed.unparsedEffects and #parsed.unparsedEffects > 0) then
                 deltaPct = 100
                 isUpgrade = true
             end

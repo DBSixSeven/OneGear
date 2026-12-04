@@ -302,6 +302,115 @@ local function parsePlainStatLine(line, stats)
     return false
 end
 
+local function parseSpellSpecificEquip(body, effects)
+    if not body or not effects then return false end
+    local low = body:lower():gsub("%.$", "")
+
+    -- 1. Cost reduction: "Reduces the [base] mana/energy/rage cost of <spell> by X[%]"
+    local resource, spell, amt = low:match("reduces?%s+the%s+base%s+(%a+)%s+cost%s+of%s+(.-)%s+by%s+(%d[%d,%.]*)")
+    if not amt then
+        resource, spell, amt = low:match("reduces?%s+the%s+(%a+)%s+cost%s+of%s+(.-)%s+by%s+(%d[%d,%.]*)")
+    end
+    if not amt then
+        spell, amt = low:match("reduces?%s+the%s+cost%s+of%s+(.-)%s+by%s+(%d[%d,%.]*)")
+        if amt then resource = "mana" end
+    end
+    if amt and (resource == "mana" or resource == "energy" or resource == "rage") then
+        local isPct = low:find("by%s+%d[%d,%.]*%%") ~= nil
+        table.insert(effects, {
+            kind = "equip_cost_reduction",
+            resource = resource,
+            spell = spell,
+            amount = parseNumber(amt) or 0,
+            isPercent = isPct,
+            rawText = "Equip: " .. body,
+        })
+        return true
+    end
+
+    -- 2. Spell-specific crit chance bonus
+    local cSpell, cAmt = low:match("increases?%s+the%s+critical%s+strike%s+chance%s+of%s+(.-)%s+by%s+(%d[%d,%.]*)%%")
+    if cSpell and cAmt then
+        table.insert(effects, {
+            kind = "equip_spell_bonus",
+            subkind = "crit",
+            spell = cSpell,
+            amount = parseNumber(cAmt) or 0,
+            isPercent = true,
+            rawText = "Equip: " .. body,
+        })
+        return true
+    end
+
+    -- 3. Spell-specific Attack Power bonus
+    local apSpell, apAmt = low:match("increases?%s+the%s+attack%s+power%s+bonus%s+of%s+(.-)%s+by%s+(%d[%d,%.]*)")
+    if apSpell and apAmt then
+        table.insert(effects, {
+            kind = "equip_spell_bonus",
+            subkind = "ap",
+            spell = apSpell,
+            amount = parseNumber(apAmt) or 0,
+            isPercent = false,
+            rawText = "Equip: " .. body,
+        })
+        return true
+    end
+
+    -- 4. Spell-specific healing bonus
+    local hSpell, hAmt = low:match("increases?%s+the%s+healing%s+done%s+by%s+(.-)%s+by%s+up%s+to%s+(%d[%d,%.]*)")
+    if not hSpell then hSpell, hAmt = low:match("increases?%s+the%s+healing%s+done%s+by%s+(.-)%s+by%s+(%d[%d,%.]*)") end
+    if not hSpell then hSpell, hAmt = low:match("increases?%s+healing%s+done%s+by%s+(.-)%s+by%s+up%s+to%s+(%d[%d,%.]*)") end
+    if not hSpell then hSpell, hAmt = low:match("increases?%s+healing%s+done%s+by%s+(.-)%s+by%s+(%d[%d,%.]*)") end
+    if hSpell and hAmt then
+        local isPct = low:find("by%s+up%s+to%s+%d[%d,%.]*%%") ~= nil or low:find("by%s+%d[%d,%.]*%%") ~= nil
+        table.insert(effects, {
+            kind = "equip_spell_bonus",
+            subkind = "healing",
+            spell = hSpell,
+            amount = parseNumber(hAmt) or 0,
+            isPercent = isPct,
+            rawText = "Equip: " .. body,
+        })
+        return true
+    end
+
+    -- 5. Spell-specific damage bonus
+    local dSpell, dAmt = low:match("increases?%s+the%s+damage%s+dealt%s+by%s+(.-)%s+by%s+up%s+to%s+(%d[%d,%.]*)")
+    if not dSpell then dSpell, dAmt = low:match("increases?%s+the%s+damage%s+dealt%s+by%s+(.-)%s+by%s+(%d[%d,%.]*)") end
+    if not dSpell then dSpell, dAmt = low:match("increases?%s+the%s+damage%s+of%s+(.-)%s+by%s+up%s+to%s+(%d[%d,%.]*)") end
+    if not dSpell then dSpell, dAmt = low:match("increases?%s+the%s+damage%s+of%s+(.-)%s+by%s+(%d[%d,%.]*)") end
+    if not dSpell then dSpell, dAmt = low:match("increases?%s+damage%s+dealt%s+by%s+(.-)%s+by%s+up%s+to%s+(%d[%d,%.]*)") end
+    if not dSpell then dSpell, dAmt = low:match("increases?%s+damage%s+dealt%s+by%s+(.-)%s+by%s+(%d[%d,%.]*)") end
+    if dSpell and dAmt then
+        local isPct = low:find("by%s+up%s+to%s+%d[%d,%.]*%%") ~= nil or low:find("by%s+%d[%d,%.]*%%") ~= nil
+        table.insert(effects, {
+            kind = "equip_spell_bonus",
+            subkind = "damage",
+            spell = dSpell,
+            amount = parseNumber(dAmt) or 0,
+            isPercent = isPct,
+            rawText = "Equip: " .. body,
+        })
+        return true
+    end
+
+    -- 6. Spell duration bonus ("Increases the duration of <spell> by X sec")
+    local durSpell, durAmt = low:match("increases?%s+the%s+duration%s+of%s+(.-)%s+by%s+(%d+%.?%d*)%s*sec")
+    if durSpell and durAmt then
+        table.insert(effects, {
+            kind = "equip_spell_bonus",
+            subkind = "duration",
+            spell = durSpell,
+            amount = tonumber(durAmt) or 0,
+            isPercent = false,
+            rawText = "Equip: " .. body,
+        })
+        return true
+    end
+
+    return false
+end
+
 -- Parse static "Equip: ..." stat lines (including Forever custom formats)
 local function parseEquipStatLine(body, stats, effects, classFile)
     local text = body
@@ -591,6 +700,9 @@ local function parseEquipStatLine(body, stats, effects, classFile)
 
     if not parsedAny then
         if isIgnoredNonCombatEquip(body) then
+            return true
+        end
+        if parseSpellSpecificEquip(body, effects) then
             return true
         end
         return false

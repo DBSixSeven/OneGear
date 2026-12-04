@@ -3,6 +3,7 @@ local Compat = OG.Compat
 local Engine = OG.Engine
 local Tooltip = OG.Tooltip
 local UpgradeArrows = OG.UpgradeArrows
+local VersionCheck = OG.VersionCheck
 local UI = OG.UI
 local CharacterButton = OG.CharacterButton
 local BlizzardSettings = OG.BlizzardSettings
@@ -65,6 +66,9 @@ f:SetScript("OnEvent", function(_, event, arg1)
         Tooltip.Initialize()
         if UpgradeArrows and UpgradeArrows.Initialize then
             UpgradeArrows.Initialize()
+        end
+        if VersionCheck and VersionCheck.Initialize then
+            VersionCheck.Initialize()
         end
         if CharacterButton and CharacterButton.Initialize then
             CharacterButton.Initialize()

@@ -24,6 +24,10 @@ jobs:
       - name: Run Forever data sync
         run: node tools/sync_forever.js
 
+      - name: Audit Forever parser coverage
+        continue-on-error: true
+        run: node tools/audit_parser.js --category relics --limit 50 --delay 250
+
       - name: Create Pull Request if data changed
         uses: peter-evans/create-pull-request@v7
         with:

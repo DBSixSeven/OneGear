@@ -172,6 +172,52 @@ local function scoreSingleEffect(eff, scale, config)
         local score = raw * condUptime
         if score <= 0 then return 0, nil end
         return score, string.format("Zone/Type bonus (%.0f%% up) -> +%.1f", condUptime * 100, score)
+    elseif kind == "equip_cost_reduction" then
+        local amt = eff.amount or 0
+        local spellName = eff.spell or "spell"
+        local res = eff.resource or "mana"
+        if res == "mana" then
+            local manaSaved = eff.isPercent and (amt * 2.5) or amt
+            local cadence = spellName:find("shapeshift") and 15 or 8
+            local eqMp5 = (manaSaved / cadence) * 5
+            local mp5W = math.max(w.Mp5 or 0, 0.25)
+            local score = eqMp5 * mp5W
+            local unit = eff.isPercent and "%" or " mana"
+            return score, string.format("Cost -%.0f%s (%s) -> +%.1f", amt, unit, spellName, score)
+        elseif res == "energy" then
+            local roleMult = (scale.role == "MELEE") and 1.0 or 0.1
+            local score = amt * 3.5 * roleMult
+            return score, string.format("Cost -%.0f energy (%s) -> +%.1f", amt, spellName, score)
+        elseif res == "rage" then
+            local roleMult = (scale.role == "MELEE" or scale.role == "TANK") and 1.0 or 0.1
+            local score = amt * 2.5 * roleMult
+            return score, string.format("Cost -%.0f rage (%s) -> +%.1f", amt, spellName, score)
+        end
+    elseif kind == "equip_spell_bonus" then
+        local amt = eff.amount or 0
+        local sub = eff.subkind
+        local spellName = eff.spell or "spell"
+        if sub == "damage" then
+            local roleMult = (scale.role == "HEALER") and 0.1 or 1.0
+            local baseW = math.max(w.SpellDamage or 0, w.Ap or 0, 0.5)
+            local score = (eff.isPercent and (amt * 2.5) or (amt * 0.35 * baseW)) * roleMult
+            local unit = eff.isPercent and "%" or ""
+            return score, string.format("Spell dmg +%.0f%s (%s) -> +%.1f", amt, unit, spellName, score)
+        elseif sub == "healing" then
+            local healW = (scale.role == "HEALER") and math.max(w.Healing or 0, 0.8) or 0.1
+            local score = eff.isPercent and (amt * 2.0 * healW) or (amt * 0.35 * healW)
+            local unit = eff.isPercent and "%" or ""
+            return score, string.format("Spell heal +%.0f%s (%s) -> +%.1f", amt, unit, spellName, score)
+        elseif sub == "crit" then
+            local score = amt * 0.30 * math.max(w.CritRating or 0, 6.0)
+            return score, string.format("Spell crit +%.1f%% (%s) -> +%.1f", amt, spellName, score)
+        elseif sub == "ap" then
+            local score = amt * 0.60 * math.max(w.Ap or 0, 0.3)
+            return score, string.format("Spell AP +%.0f (%s) -> +%.1f", amt, spellName, score)
+        elseif sub == "duration" then
+            local score = amt * 1.5
+            return score, string.format("Duration +%.1fs (%s) -> +%.1f", amt, spellName, score)
+        end
     end
 
     return 0, nil

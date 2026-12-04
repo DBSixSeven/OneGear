@@ -1,7 +1,7 @@
 local ADDON_NAME, OG = ...
 
 OG.ADDON_NAME = ADDON_NAME
-OG.VERSION = "1.0.1"
+OG.VERSION = "1.0.2"
 
 local Compat = {}
 OG.Compat = Compat
@@ -106,6 +106,16 @@ end
 function Compat.GetLootRollTooltipData(rollID)
     if C_TooltipInfo and C_TooltipInfo.GetLootRollItem and rollID then
         return C_TooltipInfo.GetLootRollItem(rollID)
+    end
+    return nil
+end
+
+function Compat.GetQuestTooltipData(isLog, rewardType, index)
+    if not C_TooltipInfo or not index then return nil end
+    if isLog and C_TooltipInfo.GetQuestLogItem then
+        return C_TooltipInfo.GetQuestLogItem(rewardType, index)
+    elseif (not isLog) and C_TooltipInfo.GetQuestItem then
+        return C_TooltipInfo.GetQuestItem(rewardType, index)
     end
     return nil
 end
