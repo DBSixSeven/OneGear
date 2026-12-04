@@ -1,5 +1,11 @@
 # OneGear Changelog
 
+## 1.0.1
+- **Smarter Offhand Comparisons with Two-Handed Weapons:** Offhand items now compare against your equipped two-handed weapon instead of showing false `+100%` upgrades and green bag arrows while wearing a 2H weapon.
+- **5 Granular Leveling Weight Brackets (`1–19`, `20–39`, `40–49`, `50–59`, `60`):** Stat priorities now scale smoothly across five level ranges as you level, with the active bracket shown in `/og` and when holding **Shift** on tooltips.
+- **Need / Greed Loot Roll Upgrade Arrows:** Group loot roll windows now display green upgrade arrows on upgrades (toggleable in `/og` and Blizzard Settings).
+- **Improved Restore & Cooldown Parsing:** Fixed instant and periodic mana/health `Use:` and proc restore effects (including plural cooldown tags), and stopped flagging non-combat profession bonuses like Fishing in `/og diag`.
+
 ## 1.0.0 — Initial Full Release
 OneGear is ready for World of Warcraft: Forever — a standalone, lightweight gear advisor that scores base stats, procs, on-use trinkets, and set bonuses from level 1 to 60.
 
