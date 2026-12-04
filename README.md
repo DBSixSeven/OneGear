@@ -26,10 +26,10 @@ Linear stat-weight addons only see raw Strength, Intellect, or Crit — leaving 
 - **Full Math on Shift:** Hold **Shift** anytime to inspect the exact **Total Score**, **Base**, **Effect**, and **Set** breakdown, the equipped baseline comparison, the active level bracket, and every proc or cooldown calculation line by line.
 - **Compare Multiple Specs:** Track one primary spec or enable multiple specs (such as Tank + DPS, or Retribution + Holy) simultaneously.
 
-### Beyond Raw Stat Weights: Procs, Trinkets & Set Bonuses
-- **Live Effect Scoring:** Evaluates `Use:` stat buffs, direct damage/healing/mana cooldowns, absorb shields, `Chance on hit:` / `Equip:` procs, extra-attack swings, reactive damage, and Forever-specific bonuses directly from tooltip text.
+### Beyond Raw Stat Weights: Procs, Trinkets, Relics & Set Bonuses
+- **Live Effect Scoring:** Evaluates `Use:` stat buffs, direct damage/healing/mana cooldowns, absorb shields, `Chance on hit:` / `Equip:` procs, extra-attack swings, reactive damage, and **Relic / spell-specific bonuses** (Druid Idols, Paladin Librams, Shaman Totems, cost reductions, ability damage/healing/crit/AP, and duration) directly from tooltip text.
 - **Set Bonus Awareness:** Automatically adds the value of activating a new set bonus and subtracts the penalty if equipping an item would break a set bonus you are already wearing.
-- **Curated Forever Overrides + Patch Safety:** Includes Forever-verified tuning for iconic Classic & Forever trinkets and proc weapons (such as *Hand of Justice*, *Briarwood Reed*, *Blackhand's Breadth*, *Diamond Flask*, *Nelson's*, and Naxxramas trinkets). If a future patch changes an item's tooltip wording, OneGear detects the change automatically and falls back to live heuristic math (`[Est*]`) instead of trusting stale numbers.
+- **Curated Forever Overrides + Patch Safety:** Includes Forever-verified tuning for iconic Classic & Forever trinkets and proc weapons (such as *Hand of Justice*, *Briarwood Reed*, *Blackhand's Breadth*, *Diamond Flask*, *Mind Quickening Gem*, and Naxxramas trinkets). If a future patch changes an item's tooltip wording, OneGear detects the change automatically and falls back to live heuristic math (`[Est*]`) instead of trusting stale numbers.
 
 ### Smart Leveling From 1 to 60
 OneGear adjusts your stat priorities across **5 automatic level brackets**:
@@ -39,11 +39,11 @@ OneGear adjusts your stat priorities across **5 automatic level brackets**:
 ### Green Upgrade Arrows Everywhere
 Never miss an upgrade while questing, looting, or clearing bags:
 - **Bags:** Blizzard default bags, **DaylightUI Bags**, and **Baganator**
-- **Quest Rewards:** Instant upgrade arrows on quest reward choices
-- **Vendors:** Spot merchant upgrades before buying
+- **Quest Rewards:** Instant upgrade arrows on Blizzard quest dialogs/logs and **DaylightUI** quest windows & journal
+- **Vendors:** Spot merchant upgrades before buying (Blizzard & **DaylightUI** vendor UI)
 - **Loot Windows:** Highlight drops the moment a boss or chest opens
 - **Need / Greed Rolls:** Upgrade arrows right on group loot roll frames
-- Customize minimum upgrade % threshold, arrow size, corner position (`TL` / `TR` / `BL` / `BR`), and level-requirement filtering.
+- Customize minimum upgrade % threshold, arrow size, corner position (`TL` / `TR` / `BL` / `BR`), and level-requirement filtering (offhands also compare against equipped two-handed weapons so 2H users never see false offhand arrows).
 
 ### Full Weight Builder & Pawn Compatibility
 - **In-Game Weight Editor:** Create, clone, rename, and delete custom scales, or adjust any individual stat weight live.
@@ -54,6 +54,7 @@ Never miss an upgrade while questing, looting, or clearing bags:
 - Minimalist control window with **Dusk**, **Night**, and **Graphite** color schemes.
 - **Character Window Button** positioned cleanly on your Character frame (`Auto`, `Left`, `Right`, or `Off`).
 - Also accessible from **Game Menu → Settings → AddOns → OneGear** and the Minimap Addon Compartment.
+- **Automatic Update Alerts:** Silently exchanges version checks with guild, party, and raid peers and notifies you once per session when a newer OneGear version is available.
 
 ---
 
@@ -109,7 +110,8 @@ OneGear/
 │   ├── Heuristics.lua        # Proc, on-use, set bonus & override evaluator
 │   ├── Engine.lua            # 5-bracket scoring, slot comparison & upgrade delta
 │   ├── Tooltip.lua           # GameTooltip verdict & Shift-breakdown rendering
-│   └── UpgradeArrows.lua     # Bag, Quest, Vendor, Loot & Group Roll overlays
+│   ├── UpgradeArrows.lua     # Bag, Quest, Vendor, Loot & Group Roll overlays
+│   └── VersionCheck.lua      # Guild/group peer-to-peer update notifier
 ├── UI/
 │   ├── Theme.lua             # Dusk / Night / Graphite color tokens & widgets
 │   ├── Options.lua           # Main configuration frame
@@ -118,10 +120,11 @@ OneGear/
 └── tools/
     ├── curated_items.json    # Curated Forever items manifest
     ├── sync_forever.js       # Zero-dependency Node.js Forever data sync script
+    ├── audit_parser.js       # Offline Forever item effect coverage auditor
     └── deploy_local.ps1      # Local sync helper to WoW _forever_\Interface\AddOns
 ```
 
-### Syncing Forever Weights & Item Overrides
+### Syncing Forever Weights & Auditing Coverage
 
 Refresh `Data/Weights_Forever.lua` and `Data/Overrides_Forever.lua` from `wowsims/forever` and `azeroth.wiki` (requires Node.js 18+):
 
@@ -130,6 +133,12 @@ node tools/sync_forever.js
 ```
 
 Flags: `--weights-only`, `--overrides-only`, `--dry-run`
+
+Audit Forever items against OneGear's parser rules:
+
+```bash
+node tools/audit_parser.js --category relics --limit 60
+```
 
 ### License
 
