@@ -514,10 +514,13 @@ local function computeComparison(parsed, scale, config, userOverrides, eqSnap, i
         local mh = eqSnap.bySlot[16]
         local oh = eqSnap.bySlot[17]
         if mh and mh.equipLoc == "INVTYPE_2HWEAPON" and not oh then
-            return 0, {}, false, "2H equipped"
+            return scoreItemStandalone(mh, scale, config, userOverrides), { mh }, false, "vs 2H"
+        end
+        if not oh then
+            return 0, {}, false, "Empty OH"
         end
         local score = scoreItemStandalone(oh, scale, config, userOverrides)
-        return score, oh and { oh } or {}, false, nil
+        return score, { oh }, false, nil
     end
 
     return 0, {}, false, nil

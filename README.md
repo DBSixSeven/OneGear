@@ -5,75 +5,134 @@
 <h1 align="center">OneGear</h1>
 
 <p align="center">
-  Standalone World of Warcraft (Project Azeroth / Forever) gear advisor scoring base stats, equipped/inventory upgrades, proc &amp; on-use heuristics, set bonuses, and customizable stat weights.
+  <strong>Standalone Gear Advisor for World of Warcraft: Forever</strong><br/>
+  <em>Know every upgrade at a glance — base stats, trinket procs, on-use cooldowns, and set bonuses scored automatically from level 1 to 60.</em>
 </p>
 
 ---
 
-## Features
+## Why OneGear?
 
-- **Standalone Evaluation Engine**: Scores items directly from tooltip text and item stats without requiring external addons.
-- **Proc, On-Use & Set Bonus Heuristics**: Evaluates equip procs, active trinket/weapon effects, and partial/completed set bonuses alongside primary and secondary stats.
-- **Curated Overrides & Built-in Forever Presets**: Ships with class/spec stat weights and curated item overrides generated from `wowsims/forever` and `azeroth.wiki`.
-- **Bag & Character Upgrade Arrows**: Displays crisp upgrade indicator arrows on bag slots, merchant/bank/loot items, and character gear comparisons.
-- **Modern Minimalist UI**: Clean minimalist options frame with **Dusk**, **Night**, and **Graphite** theme presets, an integrated Character Frame toggle button, and Blizzard Settings panel integration.
-- **Custom Scales & Pawn String Support**: Import/export Pawn-compatible stat weight strings or customize scales in-game per specialization.
+Linear stat-weight addons only see raw Strength, Intellect, or Crit — leaving you guessing on **trinkets**, **weapon procs**, **on-use cooldowns**, and **set bonuses**.
 
-## Slash Commands
+**OneGear** reads item tooltips live in-game, combines **WoWSims Forever** simulation-derived stat weights with a smart proc & on-use heuristic engine, and gives you a single clean upgrade percentage everywhere you look for gear — with zero external addon dependencies.
 
-| Command | Description |
+---
+
+## Core Features
+
+### Instant Tooltip Verdicts
+- **Clean by Default:** Hover over any item to see only what matters — your active spec scale, a crisp green arrow, and the exact percentage upgrade (for example, `+6.4% upgrade`).
+- **Full Math on Shift:** Hold **Shift** anytime to inspect the exact **Total Score**, **Base**, **Effect**, and **Set** breakdown, the equipped baseline comparison, the active level bracket, and every proc or cooldown calculation line by line.
+- **Compare Multiple Specs:** Track one primary spec or enable multiple specs (such as Tank + DPS, or Retribution + Holy) simultaneously.
+
+### Beyond Raw Stat Weights: Procs, Trinkets & Set Bonuses
+- **Live Effect Scoring:** Evaluates `Use:` stat buffs, direct damage/healing/mana cooldowns, absorb shields, `Chance on hit:` / `Equip:` procs, extra-attack swings, reactive damage, and Forever-specific bonuses directly from tooltip text.
+- **Set Bonus Awareness:** Automatically adds the value of activating a new set bonus and subtracts the penalty if equipping an item would break a set bonus you are already wearing.
+- **Curated Forever Overrides + Patch Safety:** Includes Forever-verified tuning for iconic Classic & Forever trinkets and proc weapons (such as *Hand of Justice*, *Briarwood Reed*, *Blackhand's Breadth*, *Diamond Flask*, *Nelson's*, and Naxxramas trinkets). If a future patch changes an item's tooltip wording, OneGear detects the change automatically and falls back to live heuristic math (`[Est*]`) instead of trusting stale numbers.
+
+### Smart Leveling From 1 to 60
+OneGear adjusts your stat priorities across **5 automatic level brackets**:
+- **Lvl 1–19** · **Lvl 20–39** · **Lvl 40–49** · **Lvl 50–59** · **Level 60**
+- Early brackets prioritize weapon/wand DPS, Stamina, Armor, and Spirit/mana sustain; mid-to-late brackets progressively ramp Hit, Expertise, Crit, and Haste toward level-60 WoWSims Forever raiding weights.
+
+### Green Upgrade Arrows Everywhere
+Never miss an upgrade while questing, looting, or clearing bags:
+- **Bags:** Blizzard default bags, **DaylightUI Bags**, and **Baganator**
+- **Quest Rewards:** Instant upgrade arrows on quest reward choices
+- **Vendors:** Spot merchant upgrades before buying
+- **Loot Windows:** Highlight drops the moment a boss or chest opens
+- **Need / Greed Rolls:** Upgrade arrows right on group loot roll frames
+- Customize minimum upgrade % threshold, arrow size, corner position (`TL` / `TR` / `BL` / `BR`), and level-requirement filtering.
+
+### Full Weight Builder & Pawn Compatibility
+- **In-Game Weight Editor:** Create, clone, rename, and delete custom scales, or adjust any individual stat weight live.
+- **Import & Export:** Paste **Pawn v1** or **OneGear v1** stat strings directly with live validation preview, or export your custom OneGear scales to share.
+- **Custom Item Overrides:** Override or fine-tune any specific item ID with your own bonus EP value and note.
+
+### Modern Dark UI & Quick Access
+- Minimalist control window with **Dusk**, **Night**, and **Graphite** color schemes.
+- **Character Window Button** positioned cleanly on your Character frame (`Auto`, `Left`, `Right`, or `Off`).
+- Also accessible from **Game Menu → Settings → AddOns → OneGear** and the Minimap Addon Compartment.
+
+---
+
+## Supported Classes & Specs (All 9 Classes · 33 Specs)
+
+- **Warrior:** Arms · Fury · Protection
+- **Paladin:** Retribution · Protection · Holy · Shockadin
+- **Hunter:** Beast Mastery · Marksmanship · Survival
+- **Rogue:** Combat · Assassination · Subtlety
+- **Priest:** Shadow · Holy · Discipline
+- **Shaman:** Enhancement · Elemental · Restoration · Tank
+- **Mage:** Frost · Fire · Arcane · Battle Mage (Arcane / Fire / Frost)
+- **Warlock:** Affliction · Demonology · Destruction
+- **Druid:** Feral Cat · Bear Tank · Balance · Restoration
+
+---
+
+## Quick Start & Slash Commands
+
+Type **`/og`** in chat (or click the **OneGear** button on your Character Window) to get started.
+
+| Command | Action |
 | :--- | :--- |
 | `/og` | Open the OneGear options window |
-| `/og weights` | Open the stat weights & scale editor |
-| `/og import` | Open the stat weight import/export dialog |
-| `/og settings` | Open the general & theme settings tab |
-| `/og scale <name>` | Switch active stat scale |
-| `/og detail` | Toggle detailed tooltip score breakdown |
-| `/og diag` | Print diagnostic information for debugging |
-| `/og arrows` | Toggle upgrade arrow overlays on items |
-| `/og override` | Inspect or manage curated item overrides |
-| `/og test` | Run built-in evaluation diagnostics on sample items |
+| `/og weights` | Open the custom scale & stat-weight editor |
+| `/og import` | Open the Pawn / OneGear string importer & exporter |
+| `/og settings` | Open arrows, character button & UI theme settings |
+| `/og scale <name>` | Quickly toggle or activate a spec scale |
+| `/og detail` | Toggle detailed math breakdown on tooltips |
+| `/og arrows` | Check arrow hook diagnostics across bags & roll frames |
+| `/og override` | Manage custom item ID score overrides |
+| `/og diag` | Scan equipped & bag gear for any unrecognized tooltip lines |
+| `/og test` | Run built-in evaluation diagnostics |
 
-## Architecture
+---
+
+<details>
+<summary><strong>Developer & Contributor Info</strong> (Architecture, Syncing Forever Data, License)</summary>
+
+### Architecture
 
 ```text
 OneGear/
-├── OneGear.toc              # Addon manifest & SavedVariables declarations
-├── Init.lua                 # Addon bootstrap, slash commands & event wiring
+├── OneGear.toc               # Addon manifest & SavedVariables
+├── Init.lua                  # Addon bootstrap, events & slash commands
 ├── Compat/
-│   └── Compat.lua           # Client API & compatibility shims
+│   └── Compat.lua            # Client API & compatibility shims
 ├── Data/
-│   ├── Weights_Forever.lua  # Generated default class/spec weights
-│   └── Overrides_Forever.lua# Generated curated item score overrides
+│   ├── Weights_Forever.lua   # WoWSims Forever & baseline class/spec weights
+│   └── Overrides_Forever.lua # Curated Forever item overrides + fingerprints
 ├── Core/
-│   ├── Parser.lua           # Tooltip & item stat scanner
-│   ├── Heuristics.lua       # Proc, on-use & set bonus valuation
-│   ├── Engine.lua           # Item scoring, slot comparison & upgrade delta
-│   ├── Tooltip.lua          # GameTooltip score & breakdown injection
-│   └── UpgradeArrows.lua    # Bag/container/UI upgrade arrow overlays
+│   ├── Parser.lua            # Tooltip & stat/effect scanner
+│   ├── Heuristics.lua        # Proc, on-use, set bonus & override evaluator
+│   ├── Engine.lua            # 5-bracket scoring, slot comparison & upgrade delta
+│   ├── Tooltip.lua           # GameTooltip verdict & Shift-breakdown rendering
+│   └── UpgradeArrows.lua     # Bag, Quest, Vendor, Loot & Group Roll overlays
 ├── UI/
-│   ├── Theme.lua            # Dusk / Night / Graphite color tokens & helpers
-│   ├── Options.lua          # Main configuration frame
-│   ├── CharacterButton.lua  # Character window quick-access button
-│   └── BlizzardSettings.lua # Interface Options / Addon Compartment entry
+│   ├── Theme.lua             # Dusk / Night / Graphite color tokens & widgets
+│   ├── Options.lua           # Main configuration frame
+│   ├── CharacterButton.lua   # Character window quick-access button
+│   └── BlizzardSettings.lua  # Blizzard Settings panel & Addon Compartment
 └── tools/
-    ├── curated_items.json   # Curated Forever items input list
-    └── sync_forever.js      # Zero-dependency Node.js sync script
+    ├── curated_items.json    # Curated Forever items manifest
+    ├── sync_forever.js       # Zero-dependency Node.js Forever data sync script
+    └── deploy_local.ps1      # Local sync helper to WoW _forever_\Interface\AddOns
 ```
 
-## Syncing Forever Data
+### Syncing Forever Weights & Item Overrides
 
-To refresh `Data/Weights_Forever.lua` and `Data/Overrides_Forever.lua` from `wowsims/forever` and `azeroth.wiki` (requires Node.js 18+):
+Refresh `Data/Weights_Forever.lua` and `Data/Overrides_Forever.lua` from `wowsims/forever` and `azeroth.wiki` (requires Node.js 18+):
 
 ```bash
 node tools/sync_forever.js
 ```
 
-Optional flags:
-- `--weights-only` — Only update `Data/Weights_Forever.lua`
-- `--overrides-only` — Only update `Data/Overrides_Forever.lua`
-- `--dry-run` — Preview changes without modifying Lua data files
+Flags: `--weights-only`, `--overrides-only`, `--dry-run`
 
-## License
+### License
 
 Licensed under the [GNU General Public License v3.0](LICENSE).
+
+</details>

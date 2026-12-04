@@ -1,7 +1,7 @@
 local ADDON_NAME, OG = ...
 
 OG.ADDON_NAME = ADDON_NAME
-OG.VERSION = "0.3.1"
+OG.VERSION = "1.0.0"
 
 local Compat = {}
 OG.Compat = Compat
