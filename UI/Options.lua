@@ -540,13 +540,14 @@ local function buildArrowsAndUIPage(panel)
     local arrowCard = Theme.CreateCard(panel, "Green Upgrade Arrows")
     arrowCard:SetPoint("TOPLEFT", 0, 0)
     arrowCard:SetPoint("TOPRIGHT", 0, 0)
-    arrowCard:SetHeight(248)
+    arrowCard:SetHeight(258)
 
     local swDefs = {
         { "Bags (Blizzard & DaylightUI)", "Show green upgrade arrows on items in your bags.", "showBagArrows" },
         { "Quest reward choices", "Show green upgrade arrows on quest reward items.", "showQuestArrows" },
         { "Merchant items", "Show green upgrade arrows on vendor gear.", "showMerchantArrows" },
         { "Loot window slots", "Show green upgrade arrows on looted gear.", "showLootArrows" },
+        { "Need / Greed loot rolls", "Show green upgrade arrows on group loot roll frames.", "showRollArrows" },
         { "Respect item required level", "Hide arrows on gear above your current character level.", "checkLevelForArrows" },
     }
     local switches = {}
@@ -557,9 +558,9 @@ local function buildArrowsAndUIPage(panel)
             function() return Engine.GetConfig()[key] ~= false end,
             function(v) _G.OneGearDB.settings[key] = v; Engine.InvalidateCache() end
         )
-        sw:SetPoint("TOPLEFT", 6, -30 - (i - 1) * 24)
-        sw:SetPoint("TOPRIGHT", -6, -30 - (i - 1) * 24)
-        sw:SetHeight(24)
+        sw:SetPoint("TOPLEFT", 6, -28 - (i - 1) * 22)
+        sw:SetPoint("TOPRIGHT", -6, -28 - (i - 1) * 22)
+        sw:SetHeight(22)
         switches[i] = sw
     end
 
@@ -569,7 +570,7 @@ local function buildArrowsAndUIPage(panel)
         function(v) _G.OneGearDB.settings.minUpgradePercent = v; Engine.InvalidateCache() end,
         function(v) return string.format("%.1f%%", v) end
     )
-    sMinPct:SetPoint("TOPLEFT", 6, -154)
+    sMinPct:SetPoint("TOPLEFT", 6, -164)
     sMinPct:SetWidth(238)
 
     local sScale = Theme.CreateSliderRow(
@@ -578,11 +579,11 @@ local function buildArrowsAndUIPage(panel)
         function(v) _G.OneGearDB.settings.arrowScale = v; Engine.InvalidateCache() end,
         function(v) return string.format("x%.1f", v) end
     )
-    sScale:SetPoint("TOPLEFT", 254, -154)
+    sScale:SetPoint("TOPLEFT", 254, -164)
     sScale:SetWidth(240)
 
     local cLbl = arrowCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    cLbl:SetPoint("TOPLEFT", 14, -210)
+    cLbl:SetPoint("TOPLEFT", 14, -220)
     cLbl:SetText("Icon Corner:")
     Theme.ColorText(cLbl, "textDim")
 
@@ -880,8 +881,9 @@ local function updateCharBadge()
     if not charBadgeFS then return end
     local classFile, classLocal = Compat.GetPlayerClass()
     local hex = Compat.GetClassColorHex(classFile)
-    local band = (Engine.GetBand() == "max") and "Level 60" or ("Lvl " .. Compat.GetPlayerLevel() .. " Leveling")
-    charBadgeFS:SetText(string.format("|cff%s%s|r\n|cff9aa6c0%s|r", hex, classLocal, band))
+    local band = Engine.GetBand()
+    local bandText = (band == "max") and "Level 60" or string.format("Lvl %d (%s)", Compat.GetPlayerLevel(), Engine.GetBandShortLabel(band))
+    charBadgeFS:SetText(string.format("|cff%s%s|r\n|cff9aa6c0%s|r", hex, classLocal, bandText))
 end
 
 local function ensureWindow()
@@ -1168,9 +1170,10 @@ end
 local function runArrowsDiag()
     local cfg = Engine.GetConfig()
     local st = OG.UpgradeArrows and OG.UpgradeArrows.GetStatus and OG.UpgradeArrows.GetStatus() or {}
-    printMsg(string.format("Arrows: init=%s, bagPlugin=%s (DaylightUI=%s), showBags=%s, minPct=%.1f%%, checkLvl=%s",
+    printMsg(string.format("Arrows: init=%s, bagPlugin=%s (DaylightUI=%s), showBags=%s, rollHook=%s, showRolls=%s, minPct=%.1f%%, checkLvl=%s",
         tostring(st.initialized), tostring(st.baganatorRegistered), tostring(st.isDaylightBags),
-        tostring(cfg.showBagArrows), cfg.minUpgradePercent or 0.5, tostring(cfg.checkLevelForArrows)))
+        tostring(cfg.showBagArrows), tostring(st.rollFramesHooked), tostring(cfg.showRollArrows ~= false),
+        cfg.minUpgradePercent or 0.5, tostring(cfg.checkLevelForArrows)))
 
     local level = Compat.GetPlayerLevel()
     local gearCount = 0

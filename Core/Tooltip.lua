@@ -140,7 +140,8 @@ local function onTooltipItem(tooltip, data)
 
     tooltip:AddLine(" ")
     if not config.compactHeader then
-        tooltip:AddLine("|cff66ccffOneGear|r |cff888888v" .. OG.VERSION .. "|r")
+        local bandTag = Engine.GetBandLabel and Engine.GetBandLabel(Engine.GetBand()) or ""
+        tooltip:AddLine(string.format("|cff66ccffOneGear|r |cff888888v%s [%s]|r", OG.VERSION, bandTag))
     end
 
     for _, res in ipairs(rowsToShow) do
@@ -165,6 +166,9 @@ local function onTooltipItem(tooltip, data)
             end
             if res.hasUnparsed then
                 table.insert(parts, "|cffffaa33Unparsed effect|r")
+            end
+            if showDetails and not s.isCustom then
+                table.insert(parts, "|cff8899aa[" .. (s.bandLabel or Engine.GetBandLabel(s.band)) .. "]|r")
             end
 
             tooltip:AddLine("  " .. table.concat(parts, " |cff777777||r "), 0.78, 0.78, 0.78)

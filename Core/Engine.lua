@@ -62,6 +62,7 @@ Engine.DEFAULT_SETTINGS = {
     showQuestArrows = true,
     showMerchantArrows = true,
     showLootArrows = true,
+    showRollArrows = true,
     checkLevelForArrows = true,
     minUpgradePercent = 0.5,
     arrowCorner = "top_left",
@@ -79,30 +80,153 @@ function Engine.GetConfig()
     return Engine.DEFAULT_SETTINGS
 end
 
-function Engine.GetBand()
-    local lvl = Compat.GetPlayerLevel()
-    return (lvl >= Compat.MAX_LEVEL) and "max" or "leveling"
+Engine.LEVEL_BANDS = {
+    { key = "lvl_1_19",  minLvl = 1,  maxLvl = 19, label = "Lvl 1-19",  shortLabel = "1-19" },
+    { key = "lvl_20_39", minLvl = 20, maxLvl = 39, label = "Lvl 20-39", shortLabel = "20-39" },
+    { key = "lvl_40_49", minLvl = 40, maxLvl = 49, label = "Lvl 40-49", shortLabel = "40-49" },
+    { key = "lvl_50_59", minLvl = 50, maxLvl = 59, label = "Lvl 50-59", shortLabel = "50-59" },
+    { key = "max",       minLvl = 60, maxLvl = 99, label = "Level 60",  shortLabel = "60" },
+}
+
+local BAND_BY_KEY = {}
+for _, b in ipairs(Engine.LEVEL_BANDS) do
+    BAND_BY_KEY[b.key] = b
+end
+
+function Engine.GetBand(level)
+    local lvl = tonumber(level) or Compat.GetPlayerLevel()
+    if lvl >= Compat.MAX_LEVEL then return "max" end
+    if lvl >= 50 then return "lvl_50_59" end
+    if lvl >= 40 then return "lvl_40_49" end
+    if lvl >= 20 then return "lvl_20_39" end
+    return "lvl_1_19"
+end
+
+function Engine.GetBandLabel(bandKey)
+    local b = BAND_BY_KEY[bandKey or Engine.GetBand()]
+    return b and b.label or "Level 60"
+end
+
+function Engine.GetBandShortLabel(bandKey)
+    local b = BAND_BY_KEY[bandKey or Engine.GetBand()]
+    return b and b.shortLabel or "60"
+end
+
+local BAND_CURVES = {
+    lvl_1_19 = {
+        hit = 0.35, exp = 0.35, crit = 0.55, haste = 0.55, pen = 0.35,
+        weapDps = 1.35, wandDps = 1.40,
+        stamMult = 3.5, stamFloor = 0.55, tankStamFloor = 3.0,
+        armor = 2.5, health = 3.5, hp5 = 4.0,
+        int = 2.4, spirit = 3.0, soloSpiritFloor = 0.15, mp5 = 2.4, mana = 2.4,
+    },
+    lvl_20_39 = {
+        hit = 0.50, exp = 0.50, crit = 0.70, haste = 0.65, pen = 0.50,
+        weapDps = 1.20, wandDps = 1.25,
+        stamMult = 2.8, stamFloor = 0.42, tankStamFloor = 2.5,
+        armor = 2.0, health = 2.8, hp5 = 3.0,
+        int = 2.0, spirit = 2.4, soloSpiritFloor = 0.08, mp5 = 2.0, mana = 2.0,
+    },
+    lvl_40_49 = {
+        hit = 0.70, exp = 0.70, crit = 0.85, haste = 0.80, pen = 0.70,
+        weapDps = 1.10, wandDps = 1.10,
+        stamMult = 2.0, stamFloor = 0.30, tankStamFloor = 1.9,
+        armor = 1.5, health = 2.0, hp5 = 2.0,
+        int = 1.5, spirit = 1.6, soloSpiritFloor = 0, mp5 = 1.5, mana = 1.5,
+    },
+    lvl_50_59 = {
+        hit = 0.85, exp = 0.85, crit = 0.92, haste = 0.90, pen = 0.85,
+        weapDps = 1.05, wandDps = 1.05,
+        stamMult = 1.4, stamFloor = 0.18, tankStamFloor = 1.4,
+        armor = 1.2, health = 1.4, hp5 = 1.4,
+        int = 1.2, spirit = 1.25, soloSpiritFloor = 0, mp5 = 1.2, mana = 1.2,
+    },
+}
+
+local derivedBandCache = {}
+
+local function round4(v)
+    return math.floor(v * 10000 + 0.5) / 10000
+end
+
+local function resolveSpecWeightsForBand(spec, band)
+    if band == "max" then
+        return spec.max or spec.leveling
+    end
+    if spec[band] then
+        return spec[band]
+    end
+    local cacheKey = (spec.class or "") .. ":" .. (spec.key or "") .. ":" .. band
+    if derivedBandCache[cacheKey] then
+        return derivedBandCache[cacheKey]
+    end
+    local base = spec.max or spec.leveling
+    local c = BAND_CURVES[band]
+    if not base or not c then
+        return spec.leveling or spec.max
+    end
+
+    local out = {}
+    for k, v in pairs(base) do
+        out[k] = v
+    end
+
+    local role = spec.role or "MELEE"
+    if out.HitRating then out.HitRating = round4(out.HitRating * c.hit) end
+    if out.ExpertiseRating then out.ExpertiseRating = round4(out.ExpertiseRating * c.exp) end
+    if out.CritRating then out.CritRating = round4(out.CritRating * c.crit) end
+    if out.HasteRating then out.HasteRating = round4(out.HasteRating * c.haste) end
+    if out.ArmorPenetration then out.ArmorPenetration = round4(out.ArmorPenetration * c.pen) end
+    if out.SpellPenetration then out.SpellPenetration = round4(out.SpellPenetration * c.pen) end
+
+    if out.MeleeDps and (role == "MELEE" or role == "TANK") then
+        out.MeleeDps = round4(out.MeleeDps * c.weapDps)
+    end
+    if out.RangedDps then
+        local mult = (role == "CASTER" or role == "HEALER") and c.wandDps or c.weapDps
+        out.RangedDps = round4(out.RangedDps * mult)
+    end
+
+    local stamFloor = (role == "TANK") and c.tankStamFloor or c.stamFloor
+    out.Stamina = round4(math.max(base.Stamina or 0, (base.Stamina or 0.1) * c.stamMult, stamFloor))
+    out.Armor   = round4(math.max(base.Armor or 0, (base.Armor or 0.004) * c.armor))
+    out.Health  = round4(math.max(base.Health or 0, (base.Health or 0.02) * c.health))
+    out.Hp5     = round4(math.max(base.Hp5 or 0, (base.Hp5 or 0.04) * c.hp5))
+
+    if base.Intellect and base.Intellect > 0 then out.Intellect = round4(base.Intellect * c.int) end
+    if base.Mp5 and base.Mp5 > 0 then out.Mp5 = round4(base.Mp5 * c.mp5) end
+    if base.Mana and base.Mana > 0 then out.Mana = round4(base.Mana * c.mana) end
+    if base.Spirit and base.Spirit > 0 then
+        out.Spirit = round4(base.Spirit * c.spirit)
+    elseif c.soloSpiritFloor > 0 then
+        out.Spirit = c.soloSpiritFloor
+    end
+
+    derivedBandCache[cacheKey] = out
+    return out
 end
 
 -- Build normalized scale objects for a class (built-in + custom)
 function Engine.GetAvailableScales(classFile)
     classFile = classFile or select(1, Compat.GetPlayerClass())
     local band = Engine.GetBand()
+    local bandLabel = Engine.GetBandLabel(band)
     local scales = {}
 
     for _, spec in ipairs(OG.Data.Weights or {}) do
         if spec.class == classFile then
-            local weights = spec[band] or spec.max or spec.leveling
+            local weights = resolveSpecWeightsForBand(spec, band)
             table.insert(scales, {
-                scaleKey = spec.class .. ":" .. spec.key,
-                class    = spec.class,
-                key      = spec.key,
-                label    = spec.label,
-                role     = spec.role or "MELEE",
-                band     = band,
-                weights  = weights,
-                colorHex = Compat.GetClassColorHex(spec.class),
-                isCustom = false,
+                scaleKey  = spec.class .. ":" .. spec.key,
+                class     = spec.class,
+                key       = spec.key,
+                label     = spec.label,
+                role      = spec.role or "MELEE",
+                band      = band,
+                bandLabel = bandLabel,
+                weights   = weights,
+                colorHex  = Compat.GetClassColorHex(spec.class),
+                isCustom  = false,
             })
         end
     end
@@ -118,15 +242,16 @@ function Engine.GetAvailableScales(classFile)
             local cScale = db.customScales[cKey]
             if not cScale.class or cScale.class == classFile then
                 table.insert(scales, {
-                    scaleKey = cKey,
-                    class    = cScale.class or classFile,
-                    key      = cScale.key or cKey,
-                    label    = cScale.label or cKey,
-                    role     = cScale.role or "MELEE",
-                    band     = band,
-                    weights  = cScale.weights or {},
-                    colorHex = cScale.colorHex or Compat.GetClassColorHex(cScale.class or classFile),
-                    isCustom = true,
+                    scaleKey  = cKey,
+                    class     = cScale.class or classFile,
+                    key       = cScale.key or cKey,
+                    label     = cScale.label or cKey,
+                    role      = cScale.role or "MELEE",
+                    band      = band,
+                    bandLabel = bandLabel,
+                    weights   = cScale.weights or {},
+                    colorHex  = cScale.colorHex or Compat.GetClassColorHex(cScale.class or classFile),
+                    isCustom  = true,
                 })
             end
         end

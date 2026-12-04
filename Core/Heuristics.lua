@@ -44,8 +44,15 @@ local function estimateExtraAttackScore(pct, scale)
         elseif scale.role == "TANK" then meleeW = 1.5
         else return 0 end
     end
-    -- Estimate effective base weapon+AP melee DPS contribution for an extra swing at 60/leveling
-    local estSwingDps = (scale.band == "max") and 220 or 90
+    local BAND_SWING_DPS = {
+        lvl_1_19  = 30,
+        lvl_20_39 = 65,
+        lvl_40_49 = 115,
+        lvl_50_59 = 165,
+        max       = 220,
+    }
+    -- Estimate effective base weapon+AP melee DPS contribution for an extra swing across leveling brackets
+    local estSwingDps = BAND_SWING_DPS[scale.band] or 90
     -- Normalize against typical MeleeDps weight (~4.5) so dual-wield Rogues (15) don't inflate 3x
     local roleFactor = (scale.role == "MELEE" or scale.role == "TANK") and 1.0 or 0.1
     local procDpsW = getProcDpsWeight(scale)

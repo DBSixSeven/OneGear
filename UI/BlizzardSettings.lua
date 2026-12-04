@@ -115,22 +115,25 @@ function BlizzardSettings.Initialize()
     hArrows:SetPoint("TOPLEFT", 16, -104)
     hArrows:SetText("Green Upgrade Arrows")
 
-    addCheck(panel, "Show arrows on Bags (Blizzard & DaylightUI)", 16, -126,
+    addCheck(panel, "Show arrows on Bags (Blizzard & DaylightUI)", 16, -124,
         function() return Engine.GetConfig().showBagArrows ~= false end,
         function(v) _G.OneGearDB.settings.showBagArrows = v end, true)
-    addCheck(panel, "Show arrows on Quest Rewards", 16, -152,
+    addCheck(panel, "Show arrows on Quest Rewards", 16, -148,
         function() return Engine.GetConfig().showQuestArrows ~= false end,
         function(v) _G.OneGearDB.settings.showQuestArrows = v end, true)
-    addCheck(panel, "Show arrows on Merchant Items", 16, -178,
+    addCheck(panel, "Show arrows on Merchant Items", 16, -172,
         function() return Engine.GetConfig().showMerchantArrows ~= false end,
         function(v) _G.OneGearDB.settings.showMerchantArrows = v end, true)
-    addCheck(panel, "Show arrows on Loot Slots", 16, -204,
+    addCheck(panel, "Show arrows on Loot Slots", 16, -196,
         function() return Engine.GetConfig().showLootArrows ~= false end,
         function(v) _G.OneGearDB.settings.showLootArrows = v end, true)
-    addCheck(panel, "Respect item required level for arrows", 16, -230,
+    addCheck(panel, "Show arrows on Need/Greed Rolls", 16, -220,
+        function() return Engine.GetConfig().showRollArrows ~= false end,
+        function(v) _G.OneGearDB.settings.showRollArrows = v end, true)
+    addCheck(panel, "Respect item required level for arrows", 16, -244,
         function() return Engine.GetConfig().checkLevelForArrows ~= false end,
         function(v) _G.OneGearDB.settings.checkLevelForArrows = v end, true)
-    addCheck(panel, "Show button on Character Window", 16, -256,
+    addCheck(panel, "Show button on Character Window", 16, -268,
         function() return (Engine.GetConfig().charButtonPosition or "auto") ~= "hidden" end,
         function(v)
             _G.OneGearDB.settings.charButtonPosition = v and "auto" or "hidden"
@@ -139,12 +142,12 @@ function BlizzardSettings.Initialize()
             end
         end, false)
 
-    addSlider(panel, "Minimum Upgrade % for Arrow", 0.0, 10.0, 0.5, 16, -290, 240,
+    addSlider(panel, "Minimum Upgrade % for Arrow", 0.0, 10.0, 0.5, 16, -300, 240,
         function() return Engine.GetConfig().minUpgradePercent or 0.5 end,
         function(v) _G.OneGearDB.settings.minUpgradePercent = v end,
         function(v) return string.format("%.1f%%", v) end, true)
 
-    addSlider(panel, "Arrow Size", 0.8, 1.6, 0.1, 16, -348, 240,
+    addSlider(panel, "Arrow Size", 0.8, 1.6, 0.1, 16, -356, 240,
         function() return Engine.GetConfig().arrowScale or 1.1 end,
         function(v) _G.OneGearDB.settings.arrowScale = v end,
         function(v) return string.format("x%.1f", v) end, true)

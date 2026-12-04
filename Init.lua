@@ -85,7 +85,7 @@ f:SetScript("OnEvent", function(_, event, arg1)
         if newBand ~= lastBand then
             lastBand = newBand
             Engine.InvalidateCache()
-            print(string.format("|cff66ccffOneGear:|r Switched weights to %s band.", (newBand == "max") and "Level 60" or "Leveling"))
+            print(string.format("|cff66ccffOneGear:|r Switched weights to %s band.", Engine.GetBandLabel(newBand)))
         else
             Engine.InvalidateCache()
         end

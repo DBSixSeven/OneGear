@@ -7,6 +7,7 @@ OG.UpgradeArrows = UpgradeArrows
 
 local initialized = false
 local baganatorRegistered = false
+local rollFramesHooked = false
 local retryQueue = {}
 local retryScheduled = false
 local trackedArrows = setmetatable({}, { __mode = "k" })
@@ -255,6 +256,31 @@ local function updateLootItems()
     end
 end
 
+-- 6. Group Loot Roll Frames (Need / Greed)
+local function updateGroupLootFrame(frame)
+    if not frame then return end
+    local iconBtn = frame.IconFrame or (frame.GetName and _G[frame:GetName() .. "IconFrame"])
+    if not iconBtn then return end
+    local cfg = Engine.GetConfig()
+    local enabled = cfg.showRollArrows ~= false
+    if not enabled or not frame:IsShown() or not frame.rollID then
+        if iconBtn._oneGearArrow then
+            iconBtn._oneGearArrow:Hide()
+        end
+        return
+    end
+    local link = GetLootRollItemLink and GetLootRollItemLink(frame.rollID) or nil
+    local tipData = Compat.GetLootRollTooltipData and Compat.GetLootRollTooltipData(frame.rollID) or nil
+    setButtonUpgrade(iconBtn, link, true, tipData)
+end
+
+local function updateGroupLootFrames()
+    local count = NUM_GROUP_LOOT_FRAMES or 4
+    for i = 1, count do
+        updateGroupLootFrame(_G["GroupLootFrame" .. i])
+    end
+end
+
 function UpgradeArrows.RefreshAll()
     for btn, tex in pairs(trackedArrows) do
         applyArrowStyle(tex, btn)
@@ -278,12 +304,14 @@ function UpgradeArrows.RefreshAll()
     updateMerchantItems()
     updateQuestRewards()
     updateLootItems()
+    updateGroupLootFrames()
 end
 
 function UpgradeArrows.GetStatus()
     return {
         initialized = initialized,
         baganatorRegistered = baganatorRegistered,
+        rollFramesHooked = rollFramesHooked,
         isDaylightBags = (_G.Baganator and _G.Baganator.DaylightUI) == true,
     }
 end
@@ -305,8 +333,41 @@ function UpgradeArrows.Initialize()
         hooksecurefunc("MerchantFrame_UpdateMerchantInfo", updateMerchantItems)
     end
 
+    if GroupLootFrame_OpenNewFrame then
+        rollFramesHooked = true
+        hooksecurefunc("GroupLootFrame_OpenNewFrame", function()
+            updateGroupLootFrames()
+            if C_Timer and C_Timer.After then
+                C_Timer.After(0.05, updateGroupLootFrames)
+            end
+        end)
+    end
+    if GroupLootFrame_OnShow then
+        rollFramesHooked = true
+        hooksecurefunc("GroupLootFrame_OnShow", updateGroupLootFrame)
+    end
+    if GroupLootContainer_AddFrame then
+        rollFramesHooked = true
+        hooksecurefunc("GroupLootContainer_AddFrame", function()
+            updateGroupLootFrames()
+        end)
+    end
+
     local lootFrame = CreateFrame("Frame")
     lootFrame:RegisterEvent("LOOT_OPENED")
     lootFrame:RegisterEvent("LOOT_SLOT_CLEARED")
-    lootFrame:SetScript("OnEvent", updateLootItems)
+    lootFrame:RegisterEvent("START_LOOT_ROLL")
+    lootFrame:RegisterEvent("CANCEL_LOOT_ROLL")
+    lootFrame:SetScript("OnEvent", function(_, event)
+        if event == "LOOT_OPENED" or event == "LOOT_SLOT_CLEARED" then
+            updateLootItems()
+        elseif event == "START_LOOT_ROLL" then
+            updateGroupLootFrames()
+            if C_Timer and C_Timer.After then
+                C_Timer.After(0.05, updateGroupLootFrames)
+            end
+        elseif event == "CANCEL_LOOT_ROLL" then
+            updateGroupLootFrames()
+        end
+    end)
 end

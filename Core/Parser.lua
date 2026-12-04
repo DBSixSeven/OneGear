@@ -12,6 +12,7 @@ local function cleanText(str)
     str = str:gsub("|c%x%x%x%x%x%x%x%x", "")
     str = str:gsub("|r", "")
     str = str:gsub("|T.-|t", "")
+    str = str:gsub("|4([^:;]+):([^:;]+)[^;]*;", "%2")
     str = str:gsub("\194\160", " ")
     str = str:gsub("^%s+", ""):gsub("%s+$", "")
     return str
@@ -114,11 +115,16 @@ end
 
 local function parseCooldownSeconds(text)
     if not text then return nil end
-    local h = text:match("(%d+%.?%d*)%s*[Hh]r") or text:match("(%d+%.?%d*)%s*[Hh]our")
+    local cdClause = text:match("(%d+%.?%d*%s*[%a]+%s*[Cc]ooldown)")
+    local target = cdClause or text
+    if not cdClause and (text:find("for%s+%d") or text:find("every%s+%d") or text:find("over%s+%d")) then
+        return nil
+    end
+    local h = target:match("(%d+%.?%d*)%s*[Hh]r") or target:match("(%d+%.?%d*)%s*[Hh]our")
     if h then return tonumber(h) * 3600 end
-    local m = text:match("(%d+%.?%d*)%s*[Mm]in")
+    local m = target:match("(%d+%.?%d*)%s*[Mm]in")
     if m then return tonumber(m) * 60 end
-    local s = text:match("(%d+%.?%d*)%s*[Ss]ec")
+    local s = target:match("(%d+%.?%d*)%s*[Ss]ec")
     if s then return tonumber(s) end
     return nil
 end
@@ -214,6 +220,44 @@ local function extractStatsFromPhrase(phrase)
     return stats, found
 end
 
+local NON_COMBAT_PROFESSIONS = {
+    fishing = true,
+    herbalism = true,
+    mining = true,
+    skinning = true,
+    alchemy = true,
+    blacksmithing = true,
+    enchanting = true,
+    engineering = true,
+    leatherworking = true,
+    tailoring = true,
+    cooking = true,
+    ["first aid"] = true,
+    lockpicking = true,
+    jewelcrafting = true,
+    inscription = true,
+    archaeology = true,
+}
+
+local function isIgnoredNonCombatEquip(body)
+    if not body then return false end
+    local low = body:lower():gsub("%.$", "")
+    local prof = low:match("^increased%s+([%a%s]-)%s*%+%d+$")
+        or low:match("^([%a%s]-)%s*%+%d+$")
+        or low:match("^%+%d+%s+([%a%s]-)%s*skill$")
+        or low:match("^%+%d+%s+([%a%s]-)$")
+        or low:match("^increases%s+your%s+([%a%s]-)%s+skill%s+by%s+%d+$")
+        or low:match("^increases%s+([%a%s]-)%s+skill%s+by%s+%d+$")
+        or low:match("^increases%s+([%a%s]-)%s+by%s+%d+$")
+    if prof then
+        prof = prof:gsub("^%s+", ""):gsub("%s+$", "")
+        if NON_COMBAT_PROFESSIONS[prof] then
+            return true
+        end
+    end
+    return false
+end
+
 -- Parse a plain non-Equip/Use stat line, e.g. "+15 Strength", "+12 Fire Resistance", "Restores 4 mana per 5 sec."
 local function parsePlainStatLine(line, stats)
     -- "Stamina +16 and Armor +100"
@@ -249,6 +293,10 @@ local function parsePlainStatLine(line, stats)
                 return true
             end
         end
+    end
+
+    if isIgnoredNonCombatEquip(line) then
+        return true
     end
 
     return false
@@ -542,6 +590,9 @@ local function parseEquipStatLine(body, stats, effects, classFile)
     end
 
     if not parsedAny then
+        if isIgnoredNonCombatEquip(body) then
+            return true
+        end
         return false
     end
 
@@ -574,6 +625,34 @@ local function parseEquipStatLine(body, stats, effects, classFile)
     end
 
     return true
+end
+
+local function matchRestoreAmount(body, duration)
+    local low = body:lower()
+    local rMin, rMax, rType = low:match("restores%s+(%d[%d,]*)%s+to%s+(%d[%d,]*)%s+(%a+)")
+    if rMin and (rType == "mana" or rType == "health") then
+        rMin, rMax = parseNumber(rMin), parseNumber(rMax)
+    else
+        rMin, rType = low:match("restores%s+(%d[%d,]*)%s+(%a+)")
+        if rMin and (rType == "mana" or rType == "health") then
+            rMin = parseNumber(rMin)
+            rMax = rMin
+        else
+            return nil, nil, nil
+        end
+    end
+
+    local everySec = low:match("every%s+(%d+%.?%d*)%s*sec")
+    if everySec and duration then
+        local interval = tonumber(everySec)
+        if interval and interval > 0 and duration >= interval then
+            local ticks = math.max(1, math.floor((duration / interval) + 0.0001))
+            rMin = rMin * ticks
+            rMax = rMax * ticks
+        end
+    end
+
+    return rMin, rMax, rType
 end
 
 -- Parse a Use: effect body + optional cooldown
@@ -629,24 +708,20 @@ local function parseUseEffect(body, cooldownSec, effects)
         return true
     end
 
-    -- 4. Use mana / health restore
-    local rMin, rMax, rType = body:match("[Rr]estores%s+(%d[%d,]*)%s+to%s+(%d[%d,]*)%s+(mana|health)")
-    if not rMin then
-        rMin, rType = body:match("[Rr]estores%s+(%d[%d,]*)%s+(mana|health)")
-        rMax = rMin
-    end
+    -- 4. Use mana / health restore (instant or periodic "every X sec for Y sec")
+    local rMin, rMax, rType = matchRestoreAmount(body, duration)
     if rMin and rType then
         local eff = {
-            kind = (rType:lower() == "mana") and "use_mana" or "use_heal",
+            kind = (rType == "mana") and "use_mana" or "use_heal",
             rawText = "Use: " .. body,
             cooldown = cd,
         }
-        if rType:lower() == "mana" then
-            eff.manaMin = parseNumber(rMin)
-            eff.manaMax = parseNumber(rMax or rMin)
+        if rType == "mana" then
+            eff.manaMin = rMin
+            eff.manaMax = rMax or rMin
         else
-            eff.healMin = parseNumber(rMin)
-            eff.healMax = parseNumber(rMax or rMin)
+            eff.healMin = rMin
+            eff.healMax = rMax or rMin
         end
         table.insert(effects, eff)
         return true
@@ -742,28 +817,26 @@ local function parseProcEffect(prefix, body, effects)
     end
 
     -- 5. Heal / Mana proc
-    local rMin, rMax, rType = body:match("[Rr]estores%s+(%d[%d,]*)%s+to%s+(%d[%d,]*)%s+(mana|health)")
+    local rMin, rMax, rType = matchRestoreAmount(body, duration)
     if not rMin then
-        rMin, rType = body:match("[Rr]estores%s+(%d[%d,]*)%s+(mana|health)")
-        rMax = rMin
-    end
-    if not rMin then
-        rMin, rMax = body:match("[Hh]eals[^%d]*(%d[%d,]*)%s+to%s+(%d[%d,]*)")
-        if not rMin then rMin = body:match("[Hh]eals[^%d]*(%d[%d,]*)"); rMax = rMin end
-        if rMin then rType = "health" end
+        local hMin, hMax = body:match("[Hh]eals[^%d]*(%d[%d,]*)%s+to%s+(%d[%d,]*)")
+        if not hMin then hMin = body:match("[Hh]eals[^%d]*(%d[%d,]*)"); hMax = hMin end
+        if hMin then
+            rMin, rMax, rType = parseNumber(hMin), parseNumber(hMax or hMin), "health"
+        end
     end
     if rMin and rType then
         local eff = {
-            kind = (rType:lower() == "mana") and "proc_mana" or "proc_heal",
+            kind = (rType == "mana") and "proc_mana" or "proc_heal",
             rawText = prefix .. body,
             procChance = procChance,
         }
-        if rType:lower() == "mana" then
-            eff.manaMin = parseNumber(rMin)
-            eff.manaMax = parseNumber(rMax or rMin)
+        if rType == "mana" then
+            eff.manaMin = rMin
+            eff.manaMax = rMax or rMin
         else
-            eff.healMin = parseNumber(rMin)
-            eff.healMax = parseNumber(rMax or rMin)
+            eff.healMin = rMin
+            eff.healMax = rMax or rMin
         end
         table.insert(effects, eff)
         return true

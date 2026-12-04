@@ -103,6 +103,13 @@ function Compat.GetBagTooltipData(bag, slot)
     return nil
 end
 
+function Compat.GetLootRollTooltipData(rollID)
+    if C_TooltipInfo and C_TooltipInfo.GetLootRollItem and rollID then
+        return C_TooltipInfo.GetLootRollItem(rollID)
+    end
+    return nil
+end
+
 function Compat.GetContainerNumSlots(bag)
     if C_Container and C_Container.GetContainerNumSlots then
         return C_Container.GetContainerNumSlots(bag) or 0

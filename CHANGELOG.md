@@ -4,6 +4,9 @@
 - Switched addon license to GNU General Public License v3.0 (`GPLv3`).
 - Added CurseForge project ID metadata (`## X-Curse-Project-ID: 1850675`).
 - Updated UI color scheme label and removed leftover theme branding references.
+- Fixed `Use:` / proc mana and health restore parsing (Lua pattern bug, periodic `every X sec for Y sec` tick scaling, and WoW `|4singular:plural;` cooldown tags) and ignored non-combat profession bonuses (Fishing, Herbalism, Mining, Skinning, etc.) in `/og diag`.
+- Replaced the single `< 60` leveling weight band with **5 granular level brackets** (`1–19`, `20–39`, `40–49`, `50–59`, `60`) scaling Hit/Expertise/Crit/Haste/Penetration, weapon/wand DPS, Stamina/Hp5, and Intellect/Spirit/MP5 across your leveling journey (`Core\Engine.lua`, `Core\Heuristics.lua`).
+- Added **Need / Greed group loot roll frame upgrade arrows** (`GroupLootFrame1..4` via `START_LOOT_ROLL` / `CANCEL_LOOT_ROLL` / `GroupLootFrame_OpenNewFrame` hooks and `C_TooltipInfo.GetLootRollItem`), with toggle options in `/og` and Blizzard Settings.
 
 ## 0.3.0
 - Added automated Forever data sync pipeline (`tools\sync_forever.js` + `tools\curated_items.json`) pulling spec EP presets & Mechanics constants from `wowsims/forever` and live Forever item effects/fingerprints from Azeroth DB (`azeroth.wiki`).
