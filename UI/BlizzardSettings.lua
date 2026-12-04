@@ -1,0 +1,214 @@
+local _, OG = ...
+local Engine = OG.Engine
+local UI = OG.UI
+
+local BlizzardSettings = {}
+OG.BlizzardSettings = BlizzardSettings
+
+local panel = nil
+local syncCallbacks = {}
+
+-- Addon Compartment button handler (defined in OneGear.toc)
+function OneGear_OpenOptions()
+    if OG.UI and OG.UI.ToggleOptions then
+        OG.UI.ToggleOptions()
+    end
+end
+
+local function addCheck(parent, label, x, y, getter, setter, affectsArrows)
+    local cb = CreateFrame("CheckButton", nil, parent, "InterfaceOptionsCheckButtonTemplate")
+    if not cb then
+        cb = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
+    end
+    cb:SetPoint("TOPLEFT", x, y)
+    local fs = cb.Text or cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    if not cb.Text then
+        fs:SetPoint("LEFT", cb, "RIGHT", 4, 0)
+    end
+    fs:SetText(label)
+    cb:SetScript("OnClick", function(self)
+        setter(self:GetChecked() and true or false)
+        Engine.InvalidateCache(not affectsArrows)
+    end)
+    table.insert(syncCallbacks, function()
+        cb:SetChecked(getter() == true)
+    end)
+    return cb
+end
+
+local function addSlider(parent, label, minV, maxV, step, x, y, w, getter, setter, fmt, affectsArrows)
+    local title = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    title:SetPoint("TOPLEFT", x, y)
+
+    local slider = CreateFrame("Slider", nil, parent, "OptionsSliderTemplate")
+    slider:SetPoint("TOPLEFT", x + 2, y - 18)
+    slider:SetSize(w or 220, 15)
+    slider:SetMinMaxValues(minV, maxV)
+    slider:SetValueStep(step)
+    if slider.SetObeyStepOnDrag then slider:SetObeyStepOnDrag(true) end
+    if slider.Low then slider.Low:SetText(fmt(minV)) end
+    if slider.High then slider.High:SetText(fmt(maxV)) end
+    if slider.Text then slider.Text:SetText("") end
+
+    local syncing = false
+    local function setLabel(val)
+        title:SetText(label .. ": |cff66ccff" .. fmt(val) .. "|r")
+    end
+
+    slider:SetScript("OnValueChanged", function(_, value)
+        if syncing then return end
+        local rounded = math.floor((value / step) + 0.5) * step
+        setter(rounded)
+        setLabel(rounded)
+        Engine.InvalidateCache(not affectsArrows)
+    end)
+
+    table.insert(syncCallbacks, function()
+        syncing = true
+        local cur = getter()
+        slider:SetValue(cur)
+        setLabel(cur)
+        syncing = false
+    end)
+end
+
+local function addButton(parent, text, w, h, x, y, onClick)
+    local btn = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    btn:SetSize(w, h)
+    btn:SetPoint("TOPLEFT", x, y)
+    btn:SetText(text)
+    btn:SetScript("OnClick", onClick)
+    return btn
+end
+
+function BlizzardSettings.Initialize()
+    if panel then return end
+
+    panel = CreateFrame("Frame", "OneGearSettingsPanel", UIParent)
+    panel.name = "OneGear"
+
+    local logo = panel:CreateTexture(nil, "ARTWORK")
+    logo:SetSize(28, 28)
+    logo:SetPoint("TOPLEFT", 16, -14)
+    logo:SetTexture(OG.Theme and OG.Theme.LOGO_TEXTURE or "Interface\\AddOns\\OneGear\\Textures\\Logo")
+
+    local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    title:SetPoint("LEFT", logo, "RIGHT", 10, 0)
+    title:SetText("|cffE6BA66OneGear|r |cff999999v" .. OG.VERSION .. "|r")
+
+    local sub = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    sub:SetPoint("TOPLEFT", 16, -46)
+    sub:SetText("Standalone gear evaluator with stat weights, proc/use heuristics, set bonuses, and upgrade arrows.")
+
+    addButton(panel, "Scale & Weight Builder (/og)", 190, 24, 16, -68, function()
+        if UI and UI.OpenTab then UI.OpenTab(2) end
+    end)
+    addButton(panel, "Import Pawn / OneGear String", 190, 24, 216, -68, function()
+        if UI and UI.OpenTab then UI.OpenTab(5) end
+    end)
+    addButton(panel, "Run Gear Diag", 120, 24, 416, -68, function()
+        if UI and UI.RunDiag then UI.RunDiag() end
+    end)
+
+    -- Left column: Upgrade Arrows & Heuristics
+    local hArrows = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    hArrows:SetPoint("TOPLEFT", 16, -104)
+    hArrows:SetText("Green Upgrade Arrows")
+
+    addCheck(panel, "Show arrows on Bags (Blizzard & DaylightUI)", 16, -126,
+        function() return Engine.GetConfig().showBagArrows ~= false end,
+        function(v) _G.OneGearDB.settings.showBagArrows = v end, true)
+    addCheck(panel, "Show arrows on Quest Rewards", 16, -152,
+        function() return Engine.GetConfig().showQuestArrows ~= false end,
+        function(v) _G.OneGearDB.settings.showQuestArrows = v end, true)
+    addCheck(panel, "Show arrows on Merchant Items", 16, -178,
+        function() return Engine.GetConfig().showMerchantArrows ~= false end,
+        function(v) _G.OneGearDB.settings.showMerchantArrows = v end, true)
+    addCheck(panel, "Show arrows on Loot Slots", 16, -204,
+        function() return Engine.GetConfig().showLootArrows ~= false end,
+        function(v) _G.OneGearDB.settings.showLootArrows = v end, true)
+    addCheck(panel, "Respect item required level for arrows", 16, -230,
+        function() return Engine.GetConfig().checkLevelForArrows ~= false end,
+        function(v) _G.OneGearDB.settings.checkLevelForArrows = v end, true)
+    addCheck(panel, "Show button on Character Window", 16, -256,
+        function() return (Engine.GetConfig().charButtonPosition or "auto") ~= "hidden" end,
+        function(v)
+            _G.OneGearDB.settings.charButtonPosition = v and "auto" or "hidden"
+            if OG.CharacterButton and OG.CharacterButton.UpdatePosition then
+                OG.CharacterButton.UpdatePosition()
+            end
+        end, false)
+
+    addSlider(panel, "Minimum Upgrade % for Arrow", 0.0, 10.0, 0.5, 16, -290, 240,
+        function() return Engine.GetConfig().minUpgradePercent or 0.5 end,
+        function(v) _G.OneGearDB.settings.minUpgradePercent = v end,
+        function(v) return string.format("%.1f%%", v) end, true)
+
+    addSlider(panel, "Arrow Size", 0.8, 1.6, 0.1, 16, -348, 240,
+        function() return Engine.GetConfig().arrowScale or 1.1 end,
+        function(v) _G.OneGearDB.settings.arrowScale = v end,
+        function(v) return string.format("x%.1f", v) end, true)
+
+    -- Right column: Tooltip & Heuristics
+    local hTip = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    hTip:SetPoint("TOPLEFT", 310, -104)
+    hTip:SetText("Tooltip & Evaluation")
+
+    addCheck(panel, "Always show detailed effect math (else Shift)", 310, -124,
+        function() return Engine.GetConfig().detailedBreakdown == true end,
+        function(v) _G.OneGearDB.settings.detailedBreakdown = v end, false)
+    addCheck(panel, "Show numeric score & Base/Effect summary", 310, -148,
+        function() return Engine.GetConfig().showScoreSummary == true end,
+        function(v) _G.OneGearDB.settings.showScoreSummary = v end, false)
+    addCheck(panel, "Show downgrades on tooltips", 310, -172,
+        function() return Engine.GetConfig().showDowngrades == true end,
+        function(v) _G.OneGearDB.settings.showDowngrades = v end, false)
+    addCheck(panel, "Show equipped baseline score", 310, -196,
+        function() return Engine.GetConfig().showEquippedBaseline == true end,
+        function(v) _G.OneGearDB.settings.showEquippedBaseline = v end, false)
+    addCheck(panel, "Show inline arrow on tooltip upgrades", 310, -220,
+        function() return Engine.GetConfig().showTooltipArrow ~= false end,
+        function(v) _G.OneGearDB.settings.showTooltipArrow = v end, false)
+    addCheck(panel, "Hide unusable items (when Shift held)", 310, -244,
+        function() return Engine.GetConfig().hideUnusableItems == true end,
+        function(v) _G.OneGearDB.settings.hideUnusableItems = v end, false)
+    addCheck(panel, "Evaluate Set Bonus gains/breaks", 310, -268,
+        function() return Engine.GetConfig().enableSetBonuses ~= false end,
+        function(v) _G.OneGearDB.settings.enableSetBonuses = v end, true)
+    addCheck(panel, "Use Curated item overrides", 310, -292,
+        function() return Engine.GetConfig().enableCuratedOverrides ~= false end,
+        function(v) _G.OneGearDB.settings.enableCuratedOverrides = v end, true)
+
+    addSlider(panel, "Default Proc Rate (RPPM)", 0.5, 4.0, 0.1, 310, -324, 230,
+        function() return Engine.GetConfig().defaultPPM or 1.5 end,
+        function(v) _G.OneGearDB.settings.defaultPPM = v end,
+        function(v) return string.format("%.1f PPM", v) end, true)
+
+    addSlider(panel, "On-Use Burst Multiplier", 1.0, 2.0, 0.05, 310, -378, 230,
+        function() return Engine.GetConfig().burstMultiplier or 1.25 end,
+        function(v) _G.OneGearDB.settings.burstMultiplier = v end,
+        function(v) return string.format("x%.2f", v) end, true)
+
+    panel:SetScript("OnShow", function()
+        for _, fn in ipairs(syncCallbacks) do fn() end
+    end)
+
+    if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
+        local category = Settings.RegisterCanvasLayoutCategory(panel, "OneGear")
+        Settings.RegisterAddOnCategory(category)
+        OG.SettingsCategoryID = category:GetID()
+    elseif InterfaceOptions_AddCategory then
+        InterfaceOptions_AddCategory(panel)
+    end
+end
+
+function BlizzardSettings.Open()
+    if Settings and Settings.OpenToCategory and OG.SettingsCategoryID then
+        Settings.OpenToCategory(OG.SettingsCategoryID)
+    elseif InterfaceOptionsFrame_OpenToCategory and panel then
+        InterfaceOptionsFrame_OpenToCategory(panel)
+        InterfaceOptionsFrame_OpenToCategory(panel)
+    elseif UI and UI.ToggleOptions then
+        UI.ToggleOptions()
+    end
+end

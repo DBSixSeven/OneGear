@@ -1,0 +1,313 @@
+[
+  {
+    "itemID": 11815,
+    "slug": "hand-of-justice",
+    "name": "Hand of Justice",
+    "source": "Curated",
+    "replaceHeuristics": true,
+    "fingerprintHint": "extra attack",
+    "perRole": {
+      "MELEE":   { "extraAttackPct": 0.02, "note": "Curated: +stats + 2% extra melee swing" },
+      "TANK":    { "extraAttackPct": 0.02, "note": "Curated: +stats + 2% extra swing threat" },
+      "DEFAULT": { "bonusEP": 0, "note": "Curated: Melee-only extra swing" }
+    }
+  },
+  {
+    "itemID": 13965,
+    "slug": "blackhands-breadth",
+    "name": "Blackhand's Breadth",
+    "source": "Curated",
+    "replaceHeuristics": true,
+    "autoFromEffects": true,
+    "allowedRoles": ["MELEE", "RANGED", "TANK"]
+  },
+  {
+    "itemID": 13968,
+    "slug": "eye-of-the-beast",
+    "name": "Eye of the Beast",
+    "source": "Curated",
+    "replaceHeuristics": true,
+    "autoFromEffects": true,
+    "allowedRoles": ["CASTER", "HEALER"]
+  },
+  {
+    "itemID": 12930,
+    "slug": "briarwood-reed",
+    "name": "Briarwood Reed",
+    "source": "AzerothDB",
+    "replaceHeuristics": true,
+    "autoFromEffects": true
+  },
+  {
+    "itemID": 19339,
+    "slug": "mind-quickening-gem",
+    "name": "Mind Quickening Gem",
+    "source": "Curated",
+    "replaceHeuristics": true,
+    "autoFromEffects": true,
+    "burstMultiplier": 1.35,
+    "allowedRoles": ["CASTER"]
+  },
+  {
+    "itemID": 18820,
+    "slug": "talisman-of-ephemeral-power",
+    "name": "Talisman of Ephemeral Power",
+    "source": "Curated",
+    "replaceHeuristics": true,
+    "autoFromEffects": true,
+    "burstMultiplier": 1.30
+  },
+  {
+    "itemID": 19950,
+    "slug": "zandalarian-hero-charm",
+    "name": "Zandalarian Hero Charm",
+    "source": "Curated",
+    "replaceHeuristics": true,
+    "fingerprintHint": "spell damage",
+    "perRole": {
+      "CASTER":  { "bonusStats": { "SpellDamage": 29.25 }, "note": "Curated: Decaying SP buff (~135 avg x 20s/120s x 1.3)" },
+      "HEALER":  { "bonusStats": { "Healing": 56.25 }, "note": "Curated: Decaying Heal buff (~270 avg x 20s/120s x 1.25)" },
+      "DEFAULT": { "bonusStats": { "SpellDamage": 27.0 } }
+    }
+  },
+  {
+    "itemID": 19379,
+    "slug": "neltharions-tear",
+    "name": "Neltharion's Tear",
+    "source": "AzerothDB",
+    "replaceHeuristics": true,
+    "autoFromEffects": true,
+    "allowedRoles": ["CASTER", "HEALER"]
+  },
+  {
+    "itemID": 19406,
+    "slug": "drake-fang-talisman",
+    "name": "Drake Fang Talisman",
+    "source": "AzerothDB",
+    "replaceHeuristics": true,
+    "autoFromEffects": true
+  },
+  {
+    "itemID": 19120,
+    "slug": "rune-of-the-guard-captain",
+    "name": "Rune of the Guard Captain",
+    "source": "AzerothDB",
+    "replaceHeuristics": true,
+    "autoFromEffects": true,
+    "allowedRoles": ["MELEE", "RANGED", "TANK"]
+  },
+  {
+    "itemID": 17705,
+    "slug": "thrash-blade",
+    "name": "Thrash Blade",
+    "source": "Curated",
+    "replaceHeuristics": false,
+    "fingerprintHint": "extra attack",
+    "perRole": {
+      "MELEE":   { "extraAttackPct": 0.04, "note": "Curated: ~4% extra swing proc" },
+      "TANK":    { "extraAttackPct": 0.04, "note": "Curated: ~4% extra swing threat" },
+      "DEFAULT": { "bonusEP": 0 }
+    }
+  },
+  {
+    "itemID": 871,
+    "slug": "flurry-axe",
+    "name": "Flurry Axe",
+    "source": "Curated",
+    "replaceHeuristics": false,
+    "fingerprintHint": "extra attack",
+    "perRole": {
+      "MELEE":   { "extraAttackPct": 0.045, "note": "Curated: ~4.5% extra swing proc" },
+      "TANK":    { "extraAttackPct": 0.045, "note": "Curated: ~4.5% extra swing threat" },
+      "DEFAULT": { "bonusEP": 0 }
+    }
+  },
+  {
+    "itemID": 11684,
+    "slug": "ironfoe",
+    "name": "Ironfoe",
+    "source": "Curated",
+    "replaceHeuristics": false,
+    "fingerprintHint": "extra attack",
+    "perRole": {
+      "MELEE":   { "extraAttackPct": 0.08, "note": "Curated: 2 extra attacks (~8% effective swing gain)" },
+      "TANK":    { "extraAttackPct": 0.08, "note": "Curated: 2 extra attacks threat" },
+      "DEFAULT": { "bonusEP": 0 }
+    }
+  },
+  {
+    "itemID": 19289,
+    "slug": "darkmoon-card-maelstrom",
+    "name": "Darkmoon Card: Maelstrom",
+    "source": "Curated",
+    "replaceHeuristics": true,
+    "fingerprintHint": "lightning",
+    "perRole": {
+      "MELEE":   { "procDps": 7.5, "note": "Curated: ~250 nature dmg @ 1.8 PPM (7.5 DPS)" },
+      "TANK":    { "procDps": 7.5, "note": "Curated: ~250 nature dmg @ 1.8 PPM (7.5 DPS)" },
+      "DEFAULT": { "bonusEP": 0 }
+    }
+  },
+  {
+    "itemID": 19288,
+    "slug": "darkmoon-card-blue-dragon",
+    "name": "Darkmoon Card: Blue Dragon",
+    "source": "Curated",
+    "replaceHeuristics": true,
+    "fingerprintHint": "mana regeneration",
+    "perRole": {
+      "HEALER":  { "bonusStats": { "Mp5": 24 }, "note": "Curated: ~24 effective MP5 (spirit regen proc)" },
+      "CASTER":  { "bonusStats": { "Mp5": 12 }, "note": "Curated: ~12 effective MP5 (spirit regen proc)" },
+      "DEFAULT": { "bonusEP": 0 }
+    }
+  },
+  {
+    "itemID": 20130,
+    "slug": "diamond-flask",
+    "name": "Diamond Flask",
+    "source": "Curated",
+    "replaceHeuristics": true,
+    "autoFromEffects": true,
+    "burstMultiplier": 1.35,
+    "allowedRoles": ["MELEE", "TANK"]
+  },
+  {
+    "itemID": 11810,
+    "slug": "force-of-will",
+    "name": "Force of Will",
+    "source": "Curated",
+    "replaceHeuristics": true,
+    "autoFromEffects": true,
+    "extraTankStats": { "Armor": 180 },
+    "noteSuffix": "+ ~180 armor-equiv DR proc"
+  },
+  {
+    "itemID": 13966,
+    "slug": "mark-of-tyranny",
+    "name": "Mark of Tyranny",
+    "source": "AzerothDB",
+    "replaceHeuristics": true,
+    "autoFromEffects": true
+  },
+  {
+    "itemID": 23570,
+    "slug": "jom-gabbar",
+    "name": "Jom Gabbar",
+    "source": "Curated",
+    "replaceHeuristics": true,
+    "fingerprintHint": "65",
+    "perRole": {
+      "MELEE":   { "bonusStats": { "Ap": 77.46 }, "note": "Curated: Stacking +65 AP/2s (avg ~358 AP over 20s/120s x 1.3)" },
+      "RANGED":  { "bonusStats": { "Ap": 77.46, "Rap": 77.46 }, "note": "Curated: Stacking +65 RAP/2s (avg ~358 over 20s/120s x 1.3)" },
+      "TANK":    { "bonusStats": { "Ap": 71.5 }, "note": "Curated: Stacking +65 AP/2s threat" },
+      "DEFAULT": { "bonusEP": 0 }
+    }
+  },
+  {
+    "itemID": 22954,
+    "slug": "kiss-of-the-spider",
+    "name": "Kiss of the Spider",
+    "source": "Curated",
+    "replaceHeuristics": true,
+    "autoFromEffects": true,
+    "burstMultiplier": 1.35,
+    "allowedRoles": ["MELEE", "RANGED", "TANK"]
+  },
+  {
+    "itemID": 23041,
+    "slug": "slayers-crest",
+    "name": "Slayer's Crest",
+    "source": "Curated",
+    "replaceHeuristics": true,
+    "autoFromEffects": true,
+    "burstMultiplier": 1.30,
+    "allowedRoles": ["MELEE", "RANGED", "TANK"]
+  },
+  {
+    "itemID": 21180,
+    "slug": "earthstrike",
+    "name": "Earthstrike",
+    "source": "Curated",
+    "replaceHeuristics": true,
+    "autoFromEffects": true,
+    "burstMultiplier": 1.30,
+    "allowedRoles": ["MELEE", "RANGED", "TANK"]
+  },
+  {
+    "itemID": 21670,
+    "slug": "badge-of-the-swarmguard",
+    "name": "Badge of the Swarmguard",
+    "source": "Curated",
+    "replaceHeuristics": true,
+    "fingerprintHint": "armor",
+    "perRole": {
+      "MELEE":   { "bonusStats": { "ArmorPenetration": 177.08 }, "note": "Curated: Stacking Armor Pen (~850 avg over 30s/180s x 1.25)" },
+      "RANGED":  { "bonusStats": { "ArmorPenetration": 177.08 }, "note": "Curated: Stacking Armor Pen (~850 avg over 30s/180s x 1.25)" },
+      "TANK":    { "bonusStats": { "ArmorPenetration": 120.0 }, "note": "Curated: Stacking Armor Pen threat" },
+      "DEFAULT": { "bonusEP": 0 }
+    }
+  },
+  {
+    "itemID": 19431,
+    "slug": "styleens-impeding-scarab",
+    "name": "Styleen's Impeding Scarab",
+    "source": "AzerothDB",
+    "replaceHeuristics": true,
+    "autoFromEffects": true
+  },
+  {
+    "itemID": 19341,
+    "slug": "lifegiving-gem",
+    "name": "Lifegiving Gem",
+    "source": "Curated",
+    "replaceHeuristics": true,
+    "fingerprintHint": "maximum health",
+    "perRole": {
+      "TANK":    { "bonusStats": { "Health": 280, "Hp5": 12 }, "note": "Curated: Emergency +15% max HP CD (~280 eff HP + heal)" },
+      "DEFAULT": { "bonusStats": { "Health": 120 }, "note": "Curated: Emergency max HP CD" }
+    }
+  },
+  {
+    "itemID": 19395,
+    "slug": "rejuvenating-gem",
+    "name": "Rejuvenating Gem",
+    "source": "AzerothDB",
+    "replaceHeuristics": true,
+    "autoFromEffects": true
+  },
+  {
+    "itemID": 23046,
+    "slug": "the-restrained-essence-of-sapphiron",
+    "name": "The Restrained Essence of Sapphiron",
+    "source": "Curated",
+    "replaceHeuristics": true,
+    "autoFromEffects": true,
+    "burstMultiplier": 1.30
+  },
+  {
+    "itemID": 23027,
+    "slug": "warmth-of-forgiveness",
+    "name": "Warmth of Forgiveness",
+    "source": "AzerothDB",
+    "replaceHeuristics": true,
+    "autoFromEffects": true
+  },
+  {
+    "itemID": 23206,
+    "slug": "mark-of-the-champion",
+    "name": "Mark of the Champion",
+    "source": "AzerothDB",
+    "replaceHeuristics": true,
+    "autoFromEffects": true,
+    "allowedRoles": ["MELEE", "RANGED", "TANK"]
+  },
+  {
+    "itemID": 23207,
+    "slug": "mark-of-the-champion--23207",
+    "name": "Mark of the Champion (Spell)",
+    "source": "AzerothDB",
+    "replaceHeuristics": true,
+    "autoFromEffects": true,
+    "allowedRoles": ["CASTER", "HEALER"]
+  }
+]

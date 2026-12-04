@@ -1,0 +1,39 @@
+name: Sync Forever Data
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 8 * * 1'
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Run Forever data sync
+        run: node tools/sync_forever.js
+
+      - name: Create Pull Request if data changed
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          commit-message: 'chore(data): sync Forever weights and curated overrides'
+          title: 'chore(data): sync Forever weights and curated overrides'
+          body: |
+            Automated sync of `Data/Weights_Forever.lua` and `Data/Overrides_Forever.lua` from `wowsims/forever` and `azeroth.wiki`.
+          branch: chore/sync-forever-data
+          delete-branch: true
+          add-paths: |
+            Data/Weights_Forever.lua
+            Data/Overrides_Forever.lua

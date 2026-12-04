@@ -1,0 +1,27 @@
+## Interface: 16001
+## Title: OneGear
+## Notes: Standalone gear evaluator with stat weights, proc & on-use heuristics, set bonuses, upgrade arrows, and curated overrides.
+## Author: OneGear
+## Version: 0.3.0
+## X-Website: https://github.com/DBSixSeven/OneGear
+## X-License: MIT
+## IconTexture: Interface\AddOns\OneGear\Textures\Logo.tga
+## SavedVariables: OneGearDB
+## SavedVariablesPerCharacter: OneGearCharDB
+## AddonCompartmentFunc: OneGear_OpenOptions
+## Category: Equipment
+## DefaultState: Enabled
+
+Compat\Compat.lua
+Data\Weights_Forever.lua
+Data\Overrides_Forever.lua
+Core\Parser.lua
+Core\Heuristics.lua
+Core\Engine.lua
+Core\Tooltip.lua
+Core\UpgradeArrows.lua
+UI\Theme.lua
+UI\Options.lua
+UI\CharacterButton.lua
+UI\BlizzardSettings.lua
+Init.lua
