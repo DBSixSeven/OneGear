@@ -52,7 +52,7 @@ Never miss an upgrade while questing, looting, or clearing bags:
 
 ### Modern Dark UI & Quick Access
 - Minimalist control window with **Dusk**, **Night**, and **Graphite** color schemes.
-- **Character Window Button** positioned cleanly on your Character frame (`Auto`, `Left`, `Right`, or `Off`).
+- **Character Window Button** positioned cleanly on Blizzard's Character frame and docked neatly in **DaylightUI's** Character footer (`Auto`, `Left`, `Right`, or `Off`).
 - Also accessible from **Game Menu → Settings → AddOns → OneGear** and the Minimap Addon Compartment.
 - **Automatic Update Alerts:** Silently exchanges version checks with guild, party, and raid peers and notifies you once per session when a newer OneGear version is available.
 

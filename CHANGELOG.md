@@ -1,5 +1,8 @@
 # OneGear Changelog
 
+## 1.0.3
+- **DaylightUI Character Window Button:** Fixed the Character Window button overlapping bottom gear slots when set to **Right** or **Auto** in DaylightUI — it now docks cleanly in DaylightUI's bottom footer beside **Equipment sets** (while keeping original Blizzard Character Window positioning unchanged).
+
 ## 1.0.2
 - **Quest Reward & Vendor Arrows (Blizzard & DaylightUI):** Fixed green upgrade arrows on quest reward windows — now working reliably across Blizzard's quest/log frames as well as **DaylightUI** quest dialogs, quest journal, and vendor windows.
 - **Relic & Spell-Specific Effect Scoring:** Added scoring for Druid Idols, Paladin Librams, Shaman Totems, and spell-specific `Equip:` bonuses (mana/energy/rage cost reduction, ability damage, healing, crit, AP, and duration), plus `+100% (Empty slot)` upgrade detection for empty slots.
