@@ -1,7 +1,7 @@
 local ADDON_NAME, OG = ...
 
 OG.ADDON_NAME = ADDON_NAME
-OG.VERSION = "1.0.3"
+OG.VERSION = "1.0.4"
 
 local Compat = {}
 OG.Compat = Compat
@@ -311,7 +311,16 @@ local MAX_ARMOR_TIER = {
 }
 
 function Compat.CanClassUseItem(classFile, level, classID, subClassID, equipLoc)
-    if equipLoc == "INVTYPE_BAG" or equipLoc == "INVTYPE_BODY" or equipLoc == "INVTYPE_TABARD" or equipLoc == "INVTYPE_AMMO" then
+    if not equipLoc or equipLoc == ""
+        or equipLoc == "INVTYPE_NON_EQUIP"
+        or equipLoc == "INVTYPE_NON_EQUIP_IGNORE"
+        or equipLoc == "INVTYPE_BAG"
+        or equipLoc == "INVTYPE_BODY"
+        or equipLoc == "INVTYPE_TABARD"
+        or equipLoc == "INVTYPE_AMMO" then
+        return false, "Non-combat slot"
+    end
+    if classID ~= CLASS_ITEM_ARMOR and classID ~= CLASS_ITEM_WEAPON then
         return false, "Non-combat slot"
     end
 
@@ -358,7 +367,7 @@ function Compat.CanClassUseItem(classFile, level, classID, subClassID, equipLoc)
         return true, nil
     end
 
-    return true, nil
+    return false, "Non-combat slot"
 end
 
 function Compat.CanClassDualWield(classFile, specKey)

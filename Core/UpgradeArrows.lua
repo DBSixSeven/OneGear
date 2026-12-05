@@ -10,9 +10,11 @@ local baganatorRegistered = false
 local rollFramesHooked = false
 local daylightNpcHooked = false
 local daylightJournalHooked = false
+local daylightRollsHooked = false
 local retryQueue = {}
 local retryScheduled = false
 local trackedArrows = setmetatable({}, { __mode = "k" })
+local trackedDaylightRollCards = setmetatable({}, { __mode = "k" })
 
 local ARROW_TEXTURE = "Interface\\AddOns\\OneGear\\Textures\\UpgradeArrow"
 
@@ -396,11 +398,50 @@ local function updateGroupLootFrame(frame)
     setButtonUpgrade(iconBtn, link, true, tipData)
 end
 
+local function updateDaylightRollCard(card)
+    if not card or not card.icon then return end
+    local iconBtn = card.icon
+    local cfg = Engine.GetConfig()
+    local enabled = cfg.showRollArrows ~= false
+    local drop = card.drop
+    if not enabled or not card:IsShown() or card.leaving or not drop then
+        if iconBtn._oneGearArrow then
+            iconBtn._oneGearArrow:Hide()
+        end
+        return
+    end
+    local rollID = drop.rollID
+    local link = drop.link
+    if (not link or link == "") and rollID and rollID > 0 and GetLootRollItemLink then
+        link = GetLootRollItemLink(rollID)
+    end
+    local tipData = nil
+    if not drop.done and not drop.sample and rollID and rollID > 0 and Compat.GetLootRollTooltipData then
+        tipData = Compat.GetLootRollTooltipData(rollID)
+    end
+    setButtonUpgrade(iconBtn, link, true, tipData, iconBtn)
+end
+
+local function updateDaylightRollCards()
+    local stackFrame = _G.DaylightUIRollStack
+    if stackFrame and stackFrame.GetChildren then
+        for _, child in ipairs({ stackFrame:GetChildren() }) do
+            if child and child.icon and child.drop then
+                trackedDaylightRollCards[child] = true
+            end
+        end
+    end
+    for card in pairs(trackedDaylightRollCards) do
+        updateDaylightRollCard(card)
+    end
+end
+
 local function updateGroupLootFrames()
     local count = NUM_GROUP_LOOT_FRAMES or 4
     for i = 1, count do
         updateGroupLootFrame(_G["GroupLootFrame" .. i])
     end
+    updateDaylightRollCards()
 end
 
 function UpgradeArrows.RefreshAll()
@@ -436,6 +477,7 @@ function UpgradeArrows.GetStatus()
         rollFramesHooked = rollFramesHooked,
         daylightNpcHooked = daylightNpcHooked,
         daylightJournalHooked = daylightJournalHooked,
+        daylightRollsHooked = daylightRollsHooked,
         isDaylightBags = (_G.Baganator and _G.Baganator.DaylightUI) == true,
     }
 end
@@ -477,6 +519,24 @@ local function hookDaylightUI()
             end)
         end
     end
+
+    if not daylightRollsHooked and type(DUI.GetModule) == "function" then
+        local ok, sMod = pcall(DUI.GetModule, DUI, "Skins")
+        local rollCard = ok and sMod and sMod.ns and sMod.ns.RollCard
+        if rollCard and type(rollCard.Fill) == "function" then
+            daylightRollsHooked = true
+            hooksecurefunc(rollCard, "Fill", function(card)
+                if card then
+                    trackedDaylightRollCards[card] = true
+                    updateDaylightRollCard(card)
+                    if C_Timer and C_Timer.After then
+                        C_Timer.After(0.05, function() updateDaylightRollCard(card) end)
+                    end
+                end
+            end)
+            updateDaylightRollCards()
+        end
+    end
 end
 
 function UpgradeArrows.Initialize()
@@ -490,7 +550,7 @@ function UpgradeArrows.Initialize()
         if not baganatorRegistered then
             C_Timer.After(0.5, registerBaganatorPlugin)
         end
-        if not daylightNpcHooked or not daylightJournalHooked then
+        if not daylightNpcHooked or not daylightJournalHooked or not daylightRollsHooked then
             C_Timer.After(0.5, hookDaylightUI)
         end
     end

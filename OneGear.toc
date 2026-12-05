@@ -2,7 +2,7 @@
 ## Title: OneGear
 ## Notes: Standalone gear evaluator with stat weights, proc & on-use heuristics, set bonuses, upgrade arrows, and curated overrides.
 ## Author: OneGear
-## Version: 1.0.3
+## Version: 1.0.4
 ## X-Website: https://github.com/DBSixSeven/OneGear
 ## X-License: GPLv3
 ## X-Curse-Project-ID: 1850675

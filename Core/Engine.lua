@@ -530,10 +530,34 @@ end
 function Engine.EvaluateItem(itemLink, tooltipData, isEquippedInspect, tooltipFrame)
     if not itemLink then return nil end
 
+    local _, _, _, instantInvType, _, instantClassID = Compat.GetItemInfoInstant(itemLink)
+    if instantClassID ~= nil then
+        if instantClassID ~= 2 and instantClassID ~= 4 then
+            return nil
+        end
+        if not instantInvType or instantInvType == ""
+            or instantInvType == "INVTYPE_NON_EQUIP"
+            or instantInvType == "INVTYPE_NON_EQUIP_IGNORE"
+            or instantInvType == "INVTYPE_BAG"
+            or instantInvType == "INVTYPE_BODY"
+            or instantInvType == "INVTYPE_TABARD"
+            or instantInvType == "INVTYPE_AMMO" then
+            return nil
+        end
+    end
+
     local classFile = select(1, Compat.GetPlayerClass())
     local level = Compat.GetPlayerLevel()
     local parsed = getParsedCached(itemLink, tooltipData, classFile, tooltipFrame)
-    if not parsed or not parsed.equipLoc or parsed.equipLoc == "" then
+    if not parsed or (parsed.classID ~= 2 and parsed.classID ~= 4) then
+        return nil
+    end
+    if not parsed.equipLoc or parsed.equipLoc == ""
+        or parsed.equipLoc == "INVTYPE_NON_EQUIP"
+        or parsed.equipLoc == "INVTYPE_NON_EQUIP_IGNORE" then
+        return nil
+    end
+    if not Compat.GetCompareSlots(parsed.equipLoc, classFile) then
         return nil
     end
 
@@ -632,11 +656,20 @@ function Engine.IsItemLinkUpgrade(itemLink, checkPlayerLevel, tooltipData)
     if classID ~= 2 and classID ~= 4 then
         return false
     end
-    if not invType or invType == "" or invType == "INVTYPE_BAG" or invType == "INVTYPE_BODY" or invType == "INVTYPE_TABARD" or invType == "INVTYPE_AMMO" then
+    if not invType or invType == ""
+        or invType == "INVTYPE_NON_EQUIP"
+        or invType == "INVTYPE_NON_EQUIP_IGNORE"
+        or invType == "INVTYPE_BAG"
+        or invType == "INVTYPE_BODY"
+        or invType == "INVTYPE_TABARD"
+        or invType == "INVTYPE_AMMO" then
         return false
     end
 
     local classFile = select(1, Compat.GetPlayerClass())
+    if not Compat.GetCompareSlots(invType, classFile) then
+        return false
+    end
     local level = Compat.GetPlayerLevel()
     local usable = Compat.CanClassUseItem(classFile, level, classID, subClassID, invType)
     if not usable then

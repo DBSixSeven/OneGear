@@ -42,7 +42,7 @@ Never miss an upgrade while questing, looting, or clearing bags:
 - **Quest Rewards:** Instant upgrade arrows on Blizzard quest dialogs/logs and **DaylightUI** quest windows & journal
 - **Vendors:** Spot merchant upgrades before buying (Blizzard & **DaylightUI** vendor UI)
 - **Loot Windows:** Highlight drops the moment a boss or chest opens
-- **Need / Greed Rolls:** Upgrade arrows right on group loot roll frames
+- **Need / Greed Rolls:** Upgrade arrows right on Blizzard and **DaylightUI** group loot roll frames
 - Customize minimum upgrade % threshold, arrow size, corner position (`TL` / `TR` / `BL` / `BR`), and level-requirement filtering (offhands also compare against equipped two-handed weapons so 2H users never see false offhand arrows).
 
 ### Full Weight Builder & Pawn Compatibility

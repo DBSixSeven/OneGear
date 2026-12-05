@@ -1,5 +1,9 @@
 # OneGear Changelog
 
+## 1.0.4
+- **DaylightUI Need / Greed Loot Roll Arrows:** Green upgrade arrows now appear directly on **DaylightUI** group loot roll cards as well as Blizzard's default roll frames.
+- **No Upgrade Tooltips on Consumables & Non-Gear Items:** Food, drinks, potions, scrolls, reagents, and other non-equippable items are no longer scored or shown as `+100% upgrade` in tooltips.
+
 ## 1.0.3
 - **DaylightUI Character Window Button:** Fixed the Character Window button overlapping bottom gear slots when set to **Right** or **Auto** in DaylightUI — it now docks cleanly in DaylightUI's bottom footer beside **Equipment sets** (while keeping original Blizzard Character Window positioning unchanged).
 
