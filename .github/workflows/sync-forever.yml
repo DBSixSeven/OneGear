@@ -8,6 +8,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  issues: write
 
 jobs:
   sync:
@@ -19,14 +20,90 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Run Forever data sync
         run: node tools/sync_forever.js
 
-      - name: Audit Forever parser coverage
-        continue-on-error: true
-        run: node tools/audit_parser.js --category relics --limit 50 --delay 250
+      - name: Check Forever item changes, buffs/nerfs & new items
+        run: node tools/check_item_changes.js --status-out /tmp/item_changes_status.json
+
+      - name: Create or update item watch GitHub Issue
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const statusPath = '/tmp/item_changes_status.json';
+            if (!fs.existsSync(statusPath)) {
+              core.info('No status file produced; skipping issue check.');
+              return;
+            }
+            const status = JSON.parse(fs.readFileSync(statusPath, 'utf8'));
+            if (!status.hasAlert) {
+              core.info('No item changes or unrecognized effects detected; skipping issue.');
+              return;
+            }
+
+            const report = fs.existsSync(status.reportPath)
+              ? fs.readFileSync(status.reportPath, 'utf8')
+              : 'Item changes detected (report file missing).';
+            const issueTitle = '[Auto] Forever Item Changes & Parser Audit';
+            const labelName = 'item-watch';
+            const { owner, repo } = context.repo;
+            const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+
+            try {
+              await github.rest.issues.createLabel({
+                owner,
+                repo,
+                name: labelName,
+                color: 'e67e23',
+                description: 'Automated Forever DB buff/nerf, new item, and parser audit alerts',
+              });
+            } catch (err) {
+              if (err.status !== 422) {
+                core.info(`Label check note: ${err.message}`);
+              }
+            }
+
+            const issues = await github.rest.issues.listForRepo({
+              owner,
+              repo,
+              state: 'open',
+              per_page: 50,
+            });
+            const existing = issues.data.find(
+              i => !i.pull_request && (i.title === issueTitle || (i.labels || []).some(l => l.name === labelName))
+            );
+
+            const body = `${report}\n---\n*Updated by [Sync Forever Data](${runUrl}). A matching PR may also be open if synced weights or curated overrides changed.*`;
+            const summaryLine = `Detected changes: ${status.curatedChanged} curated · ${status.effectChanged} effect/proc · ${status.statChanged} stat/DPS · ${status.newItems} new · ${status.unrecognizedEffects} unrecognized ([Workflow Run](${runUrl})).`;
+
+            if (existing) {
+              await github.rest.issues.update({
+                owner,
+                repo,
+                issue_number: existing.number,
+                title: issueTitle,
+                body,
+              });
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: existing.number,
+                body: summaryLine,
+              });
+              core.info(`Updated existing issue #${existing.number}.`);
+            } else {
+              const created = await github.rest.issues.create({
+                owner,
+                repo,
+                title: issueTitle,
+                body,
+                labels: [labelName],
+              });
+              core.info(`Created issue #${created.data.number}.`);
+            }
 
       - name: Create Pull Request if data changed
         uses: peter-evans/create-pull-request@v7
@@ -35,9 +112,10 @@ jobs:
           commit-message: 'chore(data): sync Forever weights and curated overrides'
           title: 'chore(data): sync Forever weights and curated overrides'
           body: |
-            Automated sync of `Data/Weights_Forever.lua` and `Data/Overrides_Forever.lua` from `wowsims/forever` and `azeroth.wiki`.
+            Automated sync of `Data/Weights_Forever.lua`, `Data/Overrides_Forever.lua`, and `tools/forever_db_snapshot.json` from `wowsims/forever` and `azeroth.wiki`.
           branch: chore/sync-forever-data
           delete-branch: true
           add-paths: |
             Data/Weights_Forever.lua
             Data/Overrides_Forever.lua
+            tools/forever_db_snapshot.json

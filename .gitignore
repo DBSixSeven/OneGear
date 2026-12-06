@@ -16,3 +16,4 @@ node_modules/
 *.tmp
 tools/.audit_cache.json
 tools/parser_audit_report.md
+tools/item_changes_report.md

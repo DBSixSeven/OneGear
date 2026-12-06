@@ -118,10 +118,12 @@ OneGear/
 │   ├── CharacterButton.lua   # Character window quick-access button
 │   └── BlizzardSettings.lua  # Blizzard Settings panel & Addon Compartment
 └── tools/
-    ├── curated_items.json    # Curated Forever items manifest
-    ├── sync_forever.js       # Zero-dependency Node.js Forever data sync script
-    ├── audit_parser.js       # Offline Forever item effect coverage auditor
-    └── deploy_local.ps1      # Local sync helper to WoW _forever_\Interface\AddOns
+    ├── curated_items.json      # Curated Forever items manifest
+    ├── forever_db_snapshot.json # Baseline snapshot for Forever item buff/nerf & new-item diffing
+    ├── sync_forever.js         # Zero-dependency Node.js Forever data sync script
+    ├── check_item_changes.js   # Weekly buff/nerf, new-item & parser-coverage watcher
+    ├── audit_parser.js         # Offline Forever item effect coverage auditor
+    └── deploy_local.ps1        # Local sync helper to WoW _forever_\Interface\AddOns
 ```
 
 ### Syncing Forever Weights & Auditing Coverage
@@ -134,10 +136,11 @@ node tools/sync_forever.js
 
 Flags: `--weights-only`, `--overrides-only`, `--dry-run`
 
-Audit Forever items against OneGear's parser rules:
+Audit Forever items against OneGear's parser rules or check for Forever item buffs, nerfs, and additions:
 
 ```bash
 node tools/audit_parser.js --category relics --limit 60
+node tools/check_item_changes.js --no-write
 ```
 
 ### License
