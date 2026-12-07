@@ -1,4 +1,6 @@
 local _, OG = ...
+local Compat = OG.Compat
+local L = OG.L
 
 local Heuristics = {}
 OG.Heuristics = Heuristics
@@ -120,8 +122,8 @@ local function scoreSingleEffect(eff, scale, config)
         return score, string.format("Use absorb %.0f/%ds -> +%.1f", avg, cd, score)
     elseif kind == "proc_stat" then
         local dur = eff.duration or 10
-        local ppm = defaultPPM
-        if eff.procChance then
+        local ppm = (eff.ppm and eff.ppm > 0) and eff.ppm or defaultPPM
+        if eff.procChance and not (eff.ppm and eff.ppm > 0) then
             local eventsPerMin = (scale.role == "CASTER" or scale.role == "HEALER") and 24 or 30
             ppm = math.max(0.3, math.min(6.0, eff.procChance * eventsPerMin))
         end
@@ -137,8 +139,8 @@ local function scoreSingleEffect(eff, scale, config)
         return score, string.format("Proc extra swing (~%.1f%%) -> +%.1f", pct * count * 100, score)
     elseif kind == "proc_damage" or kind == "proc_lifesteal" then
         local avgDmg = ((eff.damageMin or 0) + (eff.damageMax or eff.damageMin or 0)) / 2
-        local ppm = defaultPPM
-        if eff.procChance then
+        local ppm = (eff.ppm and eff.ppm > 0) and eff.ppm or defaultPPM
+        if eff.procChance and not (eff.ppm and eff.ppm > 0) then
             local eventsPerMin = (scale.role == "CASTER") and 24 or 28
             ppm = math.max(0.3, math.min(8.0, eff.procChance * eventsPerMin))
         end
@@ -151,13 +153,15 @@ local function scoreSingleEffect(eff, scale, config)
         return score, string.format("Proc dmg ~%.0f @ %.1f PPM (%.1f DPS) -> +%.1f", avgDmg, ppm, dps, score)
     elseif kind == "proc_heal" then
         local avgHeal = ((eff.healMin or 0) + (eff.healMax or eff.healMin or 0)) / 2
-        local ppm = eff.procChance and math.max(0.3, math.min(6.0, eff.procChance * 22)) or defaultPPM
+        local ppm = (eff.ppm and eff.ppm > 0) and eff.ppm
+            or (eff.procChance and math.max(0.3, math.min(6.0, eff.procChance * 22)) or defaultPPM)
         local hps = avgHeal * (ppm / 60)
         local score = hps * procHpsW
         return score, string.format("Proc heal ~%.0f @ %.1f PPM (%.1f HPS) -> +%.1f", avgHeal, ppm, hps, score)
     elseif kind == "proc_mana" then
         local avgMana = ((eff.manaMin or 0) + (eff.manaMax or eff.manaMin or 0)) / 2
-        local ppm = eff.procChance and math.max(0.3, math.min(6.0, eff.procChance * 22)) or defaultPPM
+        local ppm = (eff.ppm and eff.ppm > 0) and eff.ppm
+            or (eff.procChance and math.max(0.3, math.min(6.0, eff.procChance * 22)) or defaultPPM)
         local eqMp5 = avgMana * (ppm / 12)
         local score = eqMp5 * (w.Mp5 or 0)
         return score, string.format("Proc mana ~%.0f @ %.1f PPM (~%.1f MP5) -> +%.1f", avgMana, ppm, eqMp5, score)
@@ -237,17 +241,17 @@ function Heuristics.EvaluateEffects(parsed, scale, config, userOverrides)
     if userOv then
         local score = tonumber(userOv.score) or 0
         total = total + score
-        sourceTag = "Custom"
-        table.insert(breakdown, string.format("Custom override (%s) -> %+.1f", userOv.note or "user", score))
+        sourceTag = L["Custom"]
+        table.insert(breakdown, string.format(L["Custom override (%s) -> %+.1f"], userOv.note or "user", score))
         if userOv.replaceHeuristics ~= false then
             skipHeuristics = true
         end
     elseif curatedOv then
         local fp = curatedOv.fingerprint
-        local isStale = fp and fp ~= "" and parsed.rawTextLower and parsed.rawTextLower ~= ""
+        local isStale = Compat.IS_ENGLISH and fp and fp ~= "" and parsed.rawTextLower and parsed.rawTextLower ~= ""
             and not parsed.rawTextLower:find(fp:lower(), 1, true)
         if isStale then
-            table.insert(breakdown, "Curated override outdated (tooltip changed) -> using Est")
+            table.insert(breakdown, L["Curated override outdated (tooltip changed) -> using Est"])
             sourceTag = "Est*"
         else
             local roleEntry = resolveOverrideEntry(curatedOv, scale)
@@ -348,7 +352,7 @@ function Heuristics.EvaluateSetDelta(parsed, replacedParsedList, scale, config, 
                 local val = scoreSetBonusEntry(bonus, scale, config)
                 if val ~= 0 then
                     gained = gained + val
-                    table.insert(notes, string.format("(%d) Set gained -> +%.1f", bonus.threshold, val))
+                    table.insert(notes, string.format(L["(%d) Set gained -> +%.1f"], bonus.threshold, val))
                 end
             end
         end
@@ -365,7 +369,7 @@ function Heuristics.EvaluateSetDelta(parsed, replacedParsedList, scale, config, 
                     local val = scoreSetBonusEntry(bonus, scale, config)
                     if val ~= 0 then
                         lost = lost + val
-                        table.insert(notes, string.format("(%d) Set broken -> -%.1f", bonus.threshold, val))
+                        table.insert(notes, string.format(L["(%d) Set broken -> -%.1f"], bonus.threshold, val))
                     end
                 end
             end

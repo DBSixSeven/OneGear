@@ -1,8 +1,18 @@
 ## Interface: 16001
 ## Title: OneGear
 ## Notes: Standalone gear evaluator with stat weights, proc & on-use heuristics, set bonuses, upgrade arrows, and curated overrides.
+## Notes-deDE: Eigenständiger Ausrüstungsberater mit Attributgewichten, Proc-/Benutzungs-Heuristiken, Setboni und Upgrade-Pfeilen.
+## Notes-frFR: Évaluateur d'équipement autonome avec poids de statistiques, heuristiques de procs, bonus d'ensemble et flèches d'amélioration.
+## Notes-esES: Evaluador de equipo independiente con pesos de estadísticas, heurísticas de procs, bonificaciones de conjunto y flechas de mejora.
+## Notes-esMX: Evaluador de equipo independiente con pesos de estadísticas, heurísticas de procs, bonificaciones de conjunto y flechas de mejora.
+## Notes-ptBR: Avaliador de equipamento independente com pesos de atributos, heurísticas de procs, bônus de conjunto e setas de melhoria.
+## Notes-itIT: Valutatore di equipaggiamento autonomo con pesi delle statistiche, euristiche di proc, bonus di set e frecce di miglioramento.
+## Notes-ruRU: Автономный советник по экипировке с весами характеристик, оценкой проков, бонусами комплектов и стрелками улучшений.
+## Notes-koKR: 능력치 가중치, 발동/사용 효과, 세트 보너스 및 업그레이드 화살표를 지원하는 독립형 장비 평가 애드온입니다.
+## Notes-zhCN: 独立装备评估插件，支持属性权重、触发与主动饰品评估、套装效果加成及升级箭头提示。
+## Notes-zhTW: 獨立裝備評估插件，支援屬性權重、觸發與主動飾品評估、套裝效果加成及升級箭頭提示。
 ## Author: OneGear
-## Version: 1.0.4
+## Version: 1.0.5
 ## X-Website: https://github.com/DBSixSeven/OneGear
 ## X-License: GPLv3
 ## X-Curse-Project-ID: 1850675
@@ -14,8 +24,19 @@
 ## DefaultState: Enabled
 
 Compat\Compat.lua
+Locales\Locales.lua
+Locales\deDE.lua
+Locales\frFR.lua
+Locales\esES.lua
+Locales\ptBR.lua
+Locales\itIT.lua
+Locales\ruRU.lua
+Locales\koKR.lua
+Locales\zhCN.lua
+Locales\zhTW.lua
 Data\Weights_Forever.lua
 Data\Overrides_Forever.lua
+Data\ItemEffects_Forever.lua
 Core\Parser.lua
 Core\Heuristics.lua
 Core\Engine.lua

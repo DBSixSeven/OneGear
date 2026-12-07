@@ -55,6 +55,7 @@ Never miss an upgrade while questing, looting, or clearing bags:
 - **Character Window Button** positioned cleanly on Blizzard's Character frame and docked neatly in **DaylightUI's** Character footer (`Auto`, `Left`, `Right`, or `Off`).
 - Also accessible from **Game Menu → Settings → AddOns → OneGear** and the Minimap Addon Compartment.
 - **Automatic Update Alerts:** Silently exchanges version checks with guild, party, and raid peers and notifies you once per session when a newer OneGear version is available.
+- **Full Multi-Language Support:** Works natively across all 11 WoW Forever client languages (**English**, **German**, **French**, **Spanish**, **Portuguese**, **Italian**, **Russian**, **Korean**, **Simplified Chinese**, and **Traditional Chinese**) with translated UI, tooltips, and language-independent gear & effect scoring.
 
 ---
 
@@ -102,9 +103,13 @@ OneGear/
 ├── Init.lua                  # Addon bootstrap, events & slash commands
 ├── Compat/
 │   └── Compat.lua            # Client API & compatibility shims
+├── Locales/
+│   ├── Locales.lua           # Locale metatable fallback (enUS/enGB)
+│   └── *.lua                 # deDE, frFR, esES/esMX, ptBR, itIT, ruRU, koKR, zhCN, zhTW
 ├── Data/
 │   ├── Weights_Forever.lua   # WoWSims Forever & baseline class/spec weights
-│   └── Overrides_Forever.lua # Curated Forever item overrides + fingerprints
+│   ├── Overrides_Forever.lua # Curated Forever item overrides + fingerprints
+│   └── ItemEffects_Forever.lua # Language-independent Use/Proc stat effects by itemID
 ├── Core/
 │   ├── Parser.lua            # Tooltip & stat/effect scanner
 │   ├── Heuristics.lua        # Proc, on-use, set bonus & override evaluator

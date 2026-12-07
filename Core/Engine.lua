@@ -104,7 +104,8 @@ end
 
 function Engine.GetBandLabel(bandKey)
     local b = BAND_BY_KEY[bandKey or Engine.GetBand()]
-    return b and b.label or "Level 60"
+    local lbl = b and b.label or "Level 60"
+    return (OG.L and OG.L[lbl]) or lbl
 end
 
 function Engine.GetBandShortLabel(bandKey)

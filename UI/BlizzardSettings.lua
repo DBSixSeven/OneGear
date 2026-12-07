@@ -1,6 +1,7 @@
 local _, OG = ...
 local Engine = OG.Engine
 local UI = OG.UI
+local L = OG.L
 
 local BlizzardSettings = {}
 OG.BlizzardSettings = BlizzardSettings
@@ -98,42 +99,42 @@ function BlizzardSettings.Initialize()
 
     local sub = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     sub:SetPoint("TOPLEFT", 16, -46)
-    sub:SetText("Standalone gear evaluator with stat weights, proc/use heuristics, set bonuses, and upgrade arrows.")
+    sub:SetText(L["Standalone gear evaluator with stat weights, proc/use heuristics, set bonuses, and upgrade arrows."])
 
-    addButton(panel, "Scale & Weight Builder (/og)", 190, 24, 16, -68, function()
+    addButton(panel, L["Scale & Weight Builder (/og)"], 190, 24, 16, -68, function()
         if UI and UI.OpenTab then UI.OpenTab(2) end
     end)
-    addButton(panel, "Import Pawn / OneGear String", 190, 24, 216, -68, function()
+    addButton(panel, L["Import Pawn / OneGear String"], 190, 24, 216, -68, function()
         if UI and UI.OpenTab then UI.OpenTab(5) end
     end)
-    addButton(panel, "Run Gear Diag", 120, 24, 416, -68, function()
+    addButton(panel, L["Run Gear Diag"], 120, 24, 416, -68, function()
         if UI and UI.RunDiag then UI.RunDiag() end
     end)
 
     -- Left column: Upgrade Arrows & Heuristics
     local hArrows = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     hArrows:SetPoint("TOPLEFT", 16, -104)
-    hArrows:SetText("Green Upgrade Arrows")
+    hArrows:SetText(L["Green Upgrade Arrows"])
 
-    addCheck(panel, "Show arrows on Bags (Blizzard & DaylightUI)", 16, -124,
+    addCheck(panel, L["Show arrows on Bags (Blizzard & DaylightUI)"], 16, -124,
         function() return Engine.GetConfig().showBagArrows ~= false end,
         function(v) _G.OneGearDB.settings.showBagArrows = v end, true)
-    addCheck(panel, "Show arrows on Quest Rewards", 16, -148,
+    addCheck(panel, L["Show arrows on Quest Rewards"], 16, -148,
         function() return Engine.GetConfig().showQuestArrows ~= false end,
         function(v) _G.OneGearDB.settings.showQuestArrows = v end, true)
-    addCheck(panel, "Show arrows on Merchant Items", 16, -172,
+    addCheck(panel, L["Show arrows on Merchant Items"], 16, -172,
         function() return Engine.GetConfig().showMerchantArrows ~= false end,
         function(v) _G.OneGearDB.settings.showMerchantArrows = v end, true)
-    addCheck(panel, "Show arrows on Loot Slots", 16, -196,
+    addCheck(panel, L["Show arrows on Loot Slots"], 16, -196,
         function() return Engine.GetConfig().showLootArrows ~= false end,
         function(v) _G.OneGearDB.settings.showLootArrows = v end, true)
-    addCheck(panel, "Show arrows on Need/Greed Rolls", 16, -220,
+    addCheck(panel, L["Show arrows on Need/Greed Rolls"], 16, -220,
         function() return Engine.GetConfig().showRollArrows ~= false end,
         function(v) _G.OneGearDB.settings.showRollArrows = v end, true)
-    addCheck(panel, "Respect item required level for arrows", 16, -244,
+    addCheck(panel, L["Respect item required level for arrows"], 16, -244,
         function() return Engine.GetConfig().checkLevelForArrows ~= false end,
         function(v) _G.OneGearDB.settings.checkLevelForArrows = v end, true)
-    addCheck(panel, "Show button on Character Window", 16, -268,
+    addCheck(panel, L["Show button on Character Window"], 16, -268,
         function() return (Engine.GetConfig().charButtonPosition or "auto") ~= "hidden" end,
         function(v)
             _G.OneGearDB.settings.charButtonPosition = v and "auto" or "hidden"
@@ -142,12 +143,12 @@ function BlizzardSettings.Initialize()
             end
         end, false)
 
-    addSlider(panel, "Minimum Upgrade % for Arrow", 0.0, 10.0, 0.5, 16, -300, 240,
+    addSlider(panel, L["Minimum Upgrade % for Arrow"], 0.0, 10.0, 0.5, 16, -300, 240,
         function() return Engine.GetConfig().minUpgradePercent or 0.5 end,
         function(v) _G.OneGearDB.settings.minUpgradePercent = v end,
         function(v) return string.format("%.1f%%", v) end, true)
 
-    addSlider(panel, "Arrow Size", 0.8, 1.6, 0.1, 16, -356, 240,
+    addSlider(panel, L["Arrow Size"], 0.8, 1.6, 0.1, 16, -356, 240,
         function() return Engine.GetConfig().arrowScale or 1.1 end,
         function(v) _G.OneGearDB.settings.arrowScale = v end,
         function(v) return string.format("x%.1f", v) end, true)
@@ -155,39 +156,39 @@ function BlizzardSettings.Initialize()
     -- Right column: Tooltip & Heuristics
     local hTip = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     hTip:SetPoint("TOPLEFT", 310, -104)
-    hTip:SetText("Tooltip & Evaluation")
+    hTip:SetText(L["Tooltip & Evaluation"])
 
-    addCheck(panel, "Always show detailed effect math (else Shift)", 310, -124,
+    addCheck(panel, L["Always show detailed effect math (else Shift)"], 310, -124,
         function() return Engine.GetConfig().detailedBreakdown == true end,
         function(v) _G.OneGearDB.settings.detailedBreakdown = v end, false)
-    addCheck(panel, "Show numeric score & Base/Effect summary", 310, -148,
+    addCheck(panel, L["Show numeric score & Base/Effect summary"], 310, -148,
         function() return Engine.GetConfig().showScoreSummary == true end,
         function(v) _G.OneGearDB.settings.showScoreSummary = v end, false)
-    addCheck(panel, "Show downgrades on tooltips", 310, -172,
+    addCheck(panel, L["Show downgrades on tooltips"], 310, -172,
         function() return Engine.GetConfig().showDowngrades == true end,
         function(v) _G.OneGearDB.settings.showDowngrades = v end, false)
-    addCheck(panel, "Show equipped baseline score", 310, -196,
+    addCheck(panel, L["Show equipped baseline score"], 310, -196,
         function() return Engine.GetConfig().showEquippedBaseline == true end,
         function(v) _G.OneGearDB.settings.showEquippedBaseline = v end, false)
-    addCheck(panel, "Show inline arrow on tooltip upgrades", 310, -220,
+    addCheck(panel, L["Show inline arrow on tooltip upgrades"], 310, -220,
         function() return Engine.GetConfig().showTooltipArrow ~= false end,
         function(v) _G.OneGearDB.settings.showTooltipArrow = v end, false)
-    addCheck(panel, "Hide unusable items (when Shift held)", 310, -244,
+    addCheck(panel, L["Hide unusable items (when Shift held)"], 310, -244,
         function() return Engine.GetConfig().hideUnusableItems == true end,
         function(v) _G.OneGearDB.settings.hideUnusableItems = v end, false)
-    addCheck(panel, "Evaluate Set Bonus gains/breaks", 310, -268,
+    addCheck(panel, L["Evaluate Set Bonus gains/breaks"], 310, -268,
         function() return Engine.GetConfig().enableSetBonuses ~= false end,
         function(v) _G.OneGearDB.settings.enableSetBonuses = v end, true)
-    addCheck(panel, "Use Curated item overrides", 310, -292,
+    addCheck(panel, L["Use Curated item overrides"], 310, -292,
         function() return Engine.GetConfig().enableCuratedOverrides ~= false end,
         function(v) _G.OneGearDB.settings.enableCuratedOverrides = v end, true)
 
-    addSlider(panel, "Default Proc Rate (RPPM)", 0.5, 4.0, 0.1, 310, -324, 230,
+    addSlider(panel, L["Default Proc Rate (RPPM)"], 0.5, 4.0, 0.1, 310, -324, 230,
         function() return Engine.GetConfig().defaultPPM or 1.5 end,
         function(v) _G.OneGearDB.settings.defaultPPM = v end,
-        function(v) return string.format("%.1f PPM", v) end, true)
+        function(v) return string.format(L["%.1f PPM"], v) end, true)
 
-    addSlider(panel, "On-Use Burst Multiplier", 1.0, 2.0, 0.05, 310, -378, 230,
+    addSlider(panel, L["On-Use Burst Multiplier"], 1.0, 2.0, 0.05, 310, -378, 230,
         function() return Engine.GetConfig().burstMultiplier or 1.25 end,
         function(v) _G.OneGearDB.settings.burstMultiplier = v end,
         function(v) return string.format("x%.2f", v) end, true)

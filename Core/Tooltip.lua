@@ -1,6 +1,7 @@
 local _, OG = ...
 local Compat = OG.Compat
 local Engine = OG.Engine
+local L = OG.L
 
 local Tooltip = {}
 OG.Tooltip = Tooltip
@@ -71,24 +72,25 @@ end
 
 local function formatDelta(res, config)
     if not res.usable and res.usabilityNote then
-        return "|cffff8800(" .. res.usabilityNote .. ")|r"
+        return "|cffff8800(" .. L[res.usabilityNote] .. ")|r"
     end
     if res.isEquipped then
-        return "|cff44ddff(Equipped)|r"
+        return "|cff44ddff" .. L["(Equipped)"] .. "|r"
     end
     local vsSuffix = ""
     if config and config.showEquippedBaseline and res.compareScore ~= nil and res.compareScore > 0 then
-        vsSuffix = string.format(" |cff888888(vs %.1f)|r", res.compareScore)
+        vsSuffix = string.format(L[" (vs %.1f)"], res.compareScore)
     end
     if res.isUpgrade then
         local arrow = (config and config.showTooltipArrow ~= false) and getInlineArrowMarkup() or ""
         if res.compareScore == 0 and res.usabilityNote then
-            return string.format("%s|cff33ff66+%d%% (%s)|r", arrow, math.floor(res.deltaPct + 0.5), res.usabilityNote)
+            return string.format("%s|cff33ff66+%d%% (%s)|r", arrow, math.floor(res.deltaPct + 0.5), L[res.usabilityNote])
         end
-        return string.format("%s|cff33ff66+%.1f%% upgrade|r%s", arrow, res.deltaPct, vsSuffix)
+        local upgTxt = string.format(L["+%.1f%% upgrade"], res.deltaPct)
+        return string.format("%s|cff33ff66%s|r%s", arrow, upgTxt, vsSuffix)
     end
     if res.deltaPct < -0.05 then
-        local note = res.usabilityNote and (" " .. res.usabilityNote) or ""
+        local note = res.usabilityNote and (" " .. L[res.usabilityNote]) or ""
         return string.format("|cffff6666%.1f%%%s|r%s", res.deltaPct, note, vsSuffix)
     end
     return "|cffaaaaaa=0.0%|r" .. vsSuffix
@@ -156,16 +158,16 @@ local function onTooltipItem(tooltip, data)
         tooltip:AddDoubleLine(headerLeft, headerRight)
 
         if showSummary then
-            local parts = { string.format("Base: %.1f", res.baseScore) }
+            local parts = { string.format(L["Base: %.1f"], res.baseScore) }
             if res.effectScore ~= 0 or res.sourceTag then
                 local tag = res.sourceTag and (" [" .. res.sourceTag .. "]") or ""
-                table.insert(parts, string.format("Effect%s: %+.1f", tag, res.effectScore))
+                table.insert(parts, string.format(L["Effect%s: %+.1f"], tag, res.effectScore))
             end
             if res.setDelta ~= 0 then
-                table.insert(parts, string.format("Set: %+.1f", res.setDelta))
+                table.insert(parts, string.format(L["Set: %+.1f"], res.setDelta))
             end
             if res.hasUnparsed then
-                table.insert(parts, "|cffffaa33Unparsed effect|r")
+                table.insert(parts, "|cffffaa33" .. L["Unparsed effect"] .. "|r")
             end
             if showDetails and not s.isCustom then
                 table.insert(parts, "|cff8899aa[" .. (s.bandLabel or Engine.GetBandLabel(s.band)) .. "]|r")

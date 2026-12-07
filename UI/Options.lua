@@ -3,6 +3,7 @@ local Compat = OG.Compat
 local Engine = OG.Engine
 local Parser = OG.Parser
 local Theme = OG.Theme
+local L = OG.L
 
 local UI = {}
 OG.UI = UI
@@ -21,12 +22,12 @@ local function printMsg(msg)
 end
 
 local PAGES = {
-    { key = "scales",     label = "Scales",          title = "Evaluation Scales",       desc = "Select active specs and customize what appears on item tooltips." },
-    { key = "weights",    label = "Weights",         title = "Stat Weight Builder",     desc = "Clone built-in specs or build your own custom stat weights." },
-    { key = "heuristics", label = "Heuristics",      title = "Heuristics & Proc Math",  desc = "Tune RPPM proc rates, on-use burst alignment, and set bonuses." },
-    { key = "arrows",     label = "Arrows & UI",     title = "Arrows, Button & Theme",  desc = "Configure green upgrade arrows, Character button, and color scheme." },
-    { key = "import",     label = "Import / Export", title = "Import & Export Strings", desc = "Paste Pawn v1 or OneGear v1 strings with live validation preview." },
-    { key = "overrides",  label = "Overrides",       title = "Custom Item Overrides",   desc = "Pin manual Equivalence Point bonuses for specific item IDs." },
+    { key = "scales",     label = L["Scales"],          title = L["Evaluation Scales"],       desc = L["Select active specs and customize what appears on item tooltips."] },
+    { key = "weights",    label = L["Weights"],         title = L["Stat Weight Builder"],     desc = L["Clone built-in specs or build your own custom stat weights."] },
+    { key = "heuristics", label = L["Heuristics"],      title = L["Heuristics & Proc Math"],  desc = L["Tune RPPM proc rates, on-use burst alignment, and set bonuses."] },
+    { key = "arrows",     label = L["Arrows & UI"],     title = L["Arrows, Button & Theme"],  desc = L["Configure green upgrade arrows, Character button, and color scheme."] },
+    { key = "import",     label = L["Import / Export"], title = L["Import & Export Strings"], desc = L["Paste Pawn v1 or OneGear v1 strings with live validation preview."] },
+    { key = "overrides",  label = L["Overrides"],       title = L["Custom Item Overrides"],   desc = L["Pin manual Equivalence Point bonuses for specific item IDs."] },
 }
 
 local function selectTab(index)
@@ -53,7 +54,7 @@ end
 
 -- Page 1: Scales & Tooltip Display
 local function buildScalesPage(panel)
-    local scalesCard = Theme.CreateCard(panel, "Class & Custom Scales")
+    local scalesCard = Theme.CreateCard(panel, L["Class & Custom Scales"])
     scalesCard:SetPoint("TOPLEFT", 0, 0)
     scalesCard:SetPoint("TOPRIGHT", 0, 0)
     scalesCard:SetHeight(178)
@@ -94,7 +95,7 @@ local function buildScalesPage(panel)
                 row:SetPoint("TOPLEFT", col, -34 - rIdx * 24)
 
                 local active = charDB.visibleScales[s.scaleKey] == true
-                local tag = s.isCustom and " |cff66ff99[Custom]|r" or string.format(" |cff8892a8(%s)|r", s.role)
+                local tag = s.isCustom and (" |cff66ff99" .. L["[Custom]"] .. "|r") or string.format(" |cff8892a8(%s)|r", s.role)
                 row.lbl:SetText(string.format("|cff%s%s|r%s", s.colorHex, s.label, tag))
 
                 local function paintRow()
@@ -121,9 +122,9 @@ local function buildScalesPage(panel)
         end
     end
 
-    local btnNew = Theme.CreateButton(scalesCard, "New Blank Scale", 120, 22, "default", function()
+    local btnNew = Theme.CreateButton(scalesCard, L["New Blank Scale"], 120, 22, "default", function()
         local classFile = select(1, Compat.GetPlayerClass())
-        local newKey = Engine.CreateCustomScale("My Scale", classFile, "MELEE", nil)
+        local newKey = Engine.CreateCustomScale(L["My Scale"], classFile, "MELEE", nil)
         if newKey then
             selectedWeightScaleKey = newKey
             selectTab(2)
@@ -131,11 +132,11 @@ local function buildScalesPage(panel)
     end)
     btnNew:SetPoint("BOTTOMLEFT", 10, 8)
 
-    local btnClone = Theme.CreateButton(scalesCard, "Clone Active to Weights", 155, 22, "accent", function()
+    local btnClone = Theme.CreateButton(scalesCard, L["Clone Active to Weights"], 155, 22, "accent", function()
         local vis = Engine.GetVisibleScales()
         local src = vis[1]
         if src then
-            local newKey = Engine.CreateCustomScale(src.label .. " (Custom)", src.class, src.role, src.scaleKey)
+            local newKey = Engine.CreateCustomScale(src.label .. " (" .. L["Custom"] .. ")", src.class, src.role, src.scaleKey)
             if newKey then
                 selectedWeightScaleKey = newKey
                 selectTab(2)
@@ -144,19 +145,19 @@ local function buildScalesPage(panel)
     end)
     btnClone:SetPoint("LEFT", btnNew, "RIGHT", 8, 0)
 
-    local tipCard = Theme.CreateCard(panel, "Tooltip Display")
+    local tipCard = Theme.CreateCard(panel, L["Tooltip Display"])
     tipCard:SetPoint("TOPLEFT", scalesCard, "BOTTOMLEFT", 0, -8)
     tipCard:SetPoint("BOTTOMRIGHT", 0, 0)
 
     local rows = {}
     local defs = {
-        { "Show score & Base/Effect summary", "Display raw numeric EP scores and the Base / Effect / Set breakdown line.", "showScoreSummary", false },
-        { "Always show detailed math (else hold Shift)", "Expand per-effect heuristic math without needing to hold Shift.", "detailedBreakdown", false },
-        { "Show downgrades on tooltips", "Also render OneGear lines on downgrades and currently equipped items.", "showDowngrades", false },
-        { "Show equipped baseline score (vs X.X)", "Append the currently equipped item score next to upgrade percentages.", "showEquippedBaseline", false },
-        { "Show green arrow on tooltip upgrades", "Prepend the green upgrade arrow next to +X.X% upgrade text.", "showTooltipArrow", true },
-        { "Compact header (hide OneGear title)", "Omit the 'OneGear vX.Y.Z' title line above tooltip results.", "compactHeader", true },
-        { "Hide unusable items (when Shift held)", "Suppress OneGear lines on armor or weapons your class cannot equip.", "hideUnusableItems", false },
+        { L["Show score & Base/Effect summary"], L["Display raw numeric EP scores and the Base / Effect / Set breakdown line."], "showScoreSummary", false },
+        { L["Always show detailed math (else hold Shift)"], L["Expand per-effect heuristic math without needing to hold Shift."], "detailedBreakdown", false },
+        { L["Show downgrades on tooltips"], L["Also render OneGear lines on downgrades and currently equipped items."], "showDowngrades", false },
+        { L["Show equipped baseline score (vs X.X)"], L["Append the currently equipped item score next to upgrade percentages."], "showEquippedBaseline", false },
+        { L["Show green arrow on tooltip upgrades"], L["Prepend the green upgrade arrow next to +X.X% upgrade text."], "showTooltipArrow", true },
+        { L["Compact header (hide OneGear title)"], L["Omit the 'OneGear vX.Y.Z' title line above tooltip results."], "compactHeader", true },
+        { L["Hide unusable items (when Shift held)"], L["Suppress OneGear lines on armor or weapons your class cannot equip."], "hideUnusableItems", false },
     }
     for i, d in ipairs(defs) do
         local key, defVal = d[3], d[4]
@@ -269,16 +270,16 @@ local function buildWeightsPage(panel)
     scaleTitle:SetWidth(235)
     scaleTitle:SetJustifyH("LEFT")
 
-    local btnNew = Theme.CreateButton(topCard, "New", 48, 22, "default")
+    local btnNew = Theme.CreateButton(topCard, L["New"], 48, 22, "default")
     btnNew:SetPoint("TOPRIGHT", -124, -8)
-    local btnClone = Theme.CreateButton(topCard, "Clone", 54, 22, "accent")
+    local btnClone = Theme.CreateButton(topCard, L["Clone"], 54, 22, "accent")
     btnClone:SetPoint("LEFT", btnNew, "RIGHT", 4, 0)
-    local btnDelete = Theme.CreateButton(topCard, "Delete", 56, 22, "danger")
+    local btnDelete = Theme.CreateButton(topCard, L["Delete"], 56, 22, "danger")
     btnDelete:SetPoint("LEFT", btnClone, "RIGHT", 4, 0)
 
     local nameLbl = topCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     nameLbl:SetPoint("TOPLEFT", 10, -39)
-    nameLbl:SetText("Name:")
+    nameLbl:SetText(L["Name:"])
     Theme.ColorText(nameLbl, "textDim")
 
     local nameBox = Theme.CreateInput(topCard, 150, 20, false)
@@ -286,7 +287,7 @@ local function buildWeightsPage(panel)
 
     local roleLbl = topCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     roleLbl:SetPoint("LEFT", nameBox, "RIGHT", 12, 0)
-    roleLbl:SetText("Role:")
+    roleLbl:SetText(L["Role:"])
     Theme.ColorText(roleLbl, "textDim")
 
     local currentScaleRef = { s = nil }
@@ -303,7 +304,7 @@ local function buildWeightsPage(panel)
 
     local readOnlyNote = topCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     readOnlyNote:SetPoint("BOTTOMLEFT", 10, 6)
-    readOnlyNote:SetText("Built-in scale (read-only). Click Clone to customize weights.")
+    readOnlyNote:SetText(L["Built-in scale (read-only). Click Clone to customize weights."])
     Theme.ColorText(readOnlyNote, "warning")
 
     -- Scrollable stat editor card
@@ -324,12 +325,12 @@ local function buildWeightsPage(panel)
     for _, grp in ipairs(STAT_GROUPS) do
         local gHdr = content:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         gHdr:SetPoint("TOPLEFT", 6, y)
-        gHdr:SetText(grp.title:upper())
+        gHdr:SetText(L[grp.title])
         Theme.ColorText(gHdr, "accent")
         y = y - 18
 
         for i, pair in ipairs(grp.stats) do
-            local statKey, statLabel = pair[1], pair[2]
+            local statKey, statLabel = pair[1], L[pair[2]]
             local col = ((i - 1) % 2) * 228
             local lbl = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
             lbl:SetPoint("TOPLEFT", 10 + col, y - 3)
@@ -372,7 +373,7 @@ local function buildWeightsPage(panel)
         local s = getCurrentScale()
         currentScaleRef.s = s
         if not s then return end
-        local tag = s.isCustom and "|cff66ff99[Custom]|r" or "|cff8892a8[Built-in]|r"
+        local tag = s.isCustom and ("|cff66ff99" .. L["[Custom]"] .. "|r") or ("|cff8892a8" .. L["[Built-in]"] .. "|r")
         scaleTitle:SetText(string.format("|cff%s%s|r %s", s.colorHex, s.label, tag))
 
         local editable = s.isCustom == true
@@ -437,13 +438,13 @@ local function buildWeightsPage(panel)
         end
     end)
     btnNew:SetScript("OnClick", function()
-        local key = Engine.CreateCustomScale("Custom Scale", classFile, "MELEE", nil)
+        local key = Engine.CreateCustomScale(L["My Scale"], classFile, "MELEE", nil)
         if key then selectedWeightScaleKey = key; syncEditor() end
     end)
     btnClone:SetScript("OnClick", function()
         local s = getCurrentScale()
         if s then
-            local key = Engine.CreateCustomScale(s.label .. " (Custom)", s.class, s.role, s.scaleKey)
+            local key = Engine.CreateCustomScale(s.label .. " (" .. L["Custom"] .. ")", s.class, s.role, s.scaleKey)
             if key then selectedWeightScaleKey = key; syncEditor() end
         end
     end)
@@ -461,22 +462,22 @@ end
 
 -- Page 3: Heuristics & Proc Math
 local function buildHeuristicsPage(panel)
-    local modelCard = Theme.CreateCard(panel, "Proc & On-Use Evaluation")
+    local modelCard = Theme.CreateCard(panel, L["Proc & On-Use Evaluation"])
     modelCard:SetPoint("TOPLEFT", 0, 0)
     modelCard:SetPoint("TOPRIGHT", 0, 0)
     modelCard:SetHeight(208)
 
     local sPPM = Theme.CreateSliderRow(
-        modelCard, "Default Proc Rate (RPPM)", 0.5, 4.0, 0.1,
+        modelCard, L["Default Proc Rate (RPPM)"], 0.5, 4.0, 0.1,
         function() return Engine.GetConfig().defaultPPM or 1.5 end,
         function(v) _G.OneGearDB.settings.defaultPPM = v; Engine.InvalidateCache() end,
-        function(v) return string.format("%.1f PPM", v) end
+        function(v) return string.format(L["%.1f PPM"], v) end
     )
     sPPM:SetPoint("TOPLEFT", 8, -32)
     sPPM:SetPoint("TOPRIGHT", -8, -32)
 
     local sBurst = Theme.CreateSliderRow(
-        modelCard, "On-Use Burst / CD Alignment Multiplier", 1.0, 2.0, 0.05,
+        modelCard, L["On-Use Burst / CD Alignment Multiplier"], 1.0, 2.0, 0.05,
         function() return Engine.GetConfig().burstMultiplier or 1.25 end,
         function(v) _G.OneGearDB.settings.burstMultiplier = v; Engine.InvalidateCache() end,
         function(v) return string.format("x%.2f", v) end
@@ -485,7 +486,7 @@ local function buildHeuristicsPage(panel)
     sBurst:SetPoint("TOPRIGHT", -8, -82)
 
     local sCond = Theme.CreateSliderRow(
-        modelCard, "Zone / Creature Conditional Uptime Credit", 0.0, 1.0, 0.05,
+        modelCard, L["Zone / Creature Conditional Uptime Credit"], 0.0, 1.0, 0.05,
         function() return Engine.GetConfig().conditionalUptime or 0.15 end,
         function(v) _G.OneGearDB.settings.conditionalUptime = v; Engine.InvalidateCache() end,
         function(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end
@@ -493,14 +494,14 @@ local function buildHeuristicsPage(panel)
     sCond:SetPoint("TOPLEFT", 8, -132)
     sCond:SetPoint("TOPRIGHT", -8, -132)
 
-    local mechCard = Theme.CreateCard(panel, "Special Mechanics")
+    local mechCard = Theme.CreateCard(panel, L["Special Mechanics"])
     mechCard:SetPoint("TOPLEFT", modelCard, "BOTTOMLEFT", 0, -10)
     mechCard:SetPoint("TOPRIGHT", modelCard, "BOTTOMRIGHT", 0, -10)
     mechCard:SetHeight(112)
 
     local swSet = Theme.CreateSwitchRow(
-        mechCard, "Evaluate Set Bonus gains & breaks",
-        "Credits completing new (N) Set thresholds and penalizes breaking active sets.",
+        mechCard, L["Evaluate Set Bonus gains & breaks"],
+        L["Credits completing new (N) Set thresholds and penalizes breaking active sets."],
         function() return Engine.GetConfig().enableSetBonuses ~= false end,
         function(v) _G.OneGearDB.settings.enableSetBonuses = v; Engine.InvalidateCache() end
     )
@@ -508,15 +509,15 @@ local function buildHeuristicsPage(panel)
     swSet:SetPoint("TOPRIGHT", -6, -32)
 
     local swCurated = Theme.CreateSwitchRow(
-        mechCard, "Use Curated item overrides",
-        "Applies hand-tuned models for iconic trinkets and proc weapons before generic heuristics.",
+        mechCard, L["Use Curated item overrides"],
+        L["Applies hand-tuned models for iconic trinkets and proc weapons before generic heuristics."],
         function() return Engine.GetConfig().enableCuratedOverrides ~= false end,
         function(v) _G.OneGearDB.settings.enableCuratedOverrides = v; Engine.InvalidateCache() end
     )
     swCurated:SetPoint("TOPLEFT", 6, -64)
     swCurated:SetPoint("TOPRIGHT", -6, -64)
 
-    local resetBtn = Theme.CreateButton(panel, "Reset All Defaults", 140, 24, "default", function()
+    local resetBtn = Theme.CreateButton(panel, L["Reset All Defaults"], 140, 24, "default", function()
         for k, v in pairs(Engine.DEFAULT_SETTINGS) do
             _G.OneGearDB.settings[k] = v
         end
@@ -537,18 +538,18 @@ end
 
 -- Page 4: Arrows, Character Button & Theme
 local function buildArrowsAndUIPage(panel)
-    local arrowCard = Theme.CreateCard(panel, "Green Upgrade Arrows")
+    local arrowCard = Theme.CreateCard(panel, L["Green Upgrade Arrows"])
     arrowCard:SetPoint("TOPLEFT", 0, 0)
     arrowCard:SetPoint("TOPRIGHT", 0, 0)
     arrowCard:SetHeight(258)
 
     local swDefs = {
-        { "Bags (Blizzard & DaylightUI)", "Show green upgrade arrows on items in your bags.", "showBagArrows" },
-        { "Quest reward choices", "Show green upgrade arrows on quest reward items.", "showQuestArrows" },
-        { "Merchant items", "Show green upgrade arrows on vendor gear.", "showMerchantArrows" },
-        { "Loot window slots", "Show green upgrade arrows on looted gear.", "showLootArrows" },
-        { "Need / Greed loot rolls", "Show green upgrade arrows on group loot roll frames.", "showRollArrows" },
-        { "Respect item required level", "Hide arrows on gear above your current character level.", "checkLevelForArrows" },
+        { L["Bags (Blizzard & DaylightUI)"], L["Show green upgrade arrows on items in your bags."], "showBagArrows" },
+        { L["Quest reward choices"], L["Show green upgrade arrows on quest reward items."], "showQuestArrows" },
+        { L["Merchant items"], L["Show green upgrade arrows on vendor gear."], "showMerchantArrows" },
+        { L["Loot window slots"], L["Show green upgrade arrows on looted gear."], "showLootArrows" },
+        { L["Need / Greed loot rolls"], L["Show green upgrade arrows on group loot roll frames."], "showRollArrows" },
+        { L["Respect item required level"], L["Hide arrows on gear above your current character level."], "checkLevelForArrows" },
     }
     local switches = {}
     for i, d in ipairs(swDefs) do
@@ -565,7 +566,7 @@ local function buildArrowsAndUIPage(panel)
     end
 
     local sMinPct = Theme.CreateSliderRow(
-        arrowCard, "Minimum Upgrade %", 0.0, 10.0, 0.5,
+        arrowCard, L["Minimum Upgrade %"], 0.0, 10.0, 0.5,
         function() return Engine.GetConfig().minUpgradePercent or 0.5 end,
         function(v) _G.OneGearDB.settings.minUpgradePercent = v; Engine.InvalidateCache() end,
         function(v) return string.format("%.1f%%", v) end
@@ -574,7 +575,7 @@ local function buildArrowsAndUIPage(panel)
     sMinPct:SetWidth(238)
 
     local sScale = Theme.CreateSliderRow(
-        arrowCard, "Arrow Size", 0.8, 1.6, 0.1,
+        arrowCard, L["Arrow Size"], 0.8, 1.6, 0.1,
         function() return Engine.GetConfig().arrowScale or 1.1 end,
         function(v) _G.OneGearDB.settings.arrowScale = v; Engine.InvalidateCache() end,
         function(v) return string.format("x%.1f", v) end
@@ -584,7 +585,7 @@ local function buildArrowsAndUIPage(panel)
 
     local cLbl = arrowCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     cLbl:SetPoint("TOPLEFT", 14, -220)
-    cLbl:SetText("Icon Corner:")
+    cLbl:SetText(L["Icon Corner:"])
     Theme.ColorText(cLbl, "textDim")
 
     local cornerSeg = Theme.CreateSegmented(
@@ -600,20 +601,20 @@ local function buildArrowsAndUIPage(panel)
     cornerSeg:SetPoint("LEFT", cLbl, "RIGHT", 10, 0)
 
     -- Bottom card: Character Window Button & Interface Theme
-    local uiCard = Theme.CreateCard(panel, "Character Button & Interface Theme")
+    local uiCard = Theme.CreateCard(panel, L["Character Button & Interface Theme"])
     uiCard:SetPoint("TOPLEFT", arrowCard, "BOTTOMLEFT", 0, -10)
     uiCard:SetPoint("BOTTOMRIGHT", 0, 0)
 
     local cbLbl = uiCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     cbLbl:SetPoint("TOPLEFT", 14, -40)
-    cbLbl:SetText("Character Window Button:")
+    cbLbl:SetText(L["Character Window Button:"])
     Theme.ColorText(cbLbl, "text")
 
     local cbSeg = Theme.CreateSegmented(
         uiCard,
         {
-            { id = "auto", label = "Auto" }, { id = "left", label = "Left" },
-            { id = "right", label = "Right" }, { id = "hidden", label = "Off" },
+            { id = "auto", label = L["Auto"] }, { id = "left", label = L["Left"] },
+            { id = "right", label = L["Right"] }, { id = "hidden", label = L["Off"] },
         },
         220, 22,
         function() return Engine.GetConfig().charButtonPosition or "auto" end,
@@ -628,15 +629,15 @@ local function buildArrowsAndUIPage(panel)
 
     local thLbl = uiCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     thLbl:SetPoint("TOPLEFT", 14, -76)
-    thLbl:SetText("Color Scheme:")
+    thLbl:SetText(L["Color Scheme:"])
     Theme.ColorText(thLbl, "text")
 
     local thSeg = Theme.CreateSegmented(
         uiCard,
         {
-            { id = "dusk", label = "Dusk" },
-            { id = "night", label = "Night" },
-            { id = "graphite", label = "Graphite" },
+            { id = "dusk", label = L["Dusk"] },
+            { id = "night", label = L["Night"] },
+            { id = "graphite", label = L["Graphite"] },
         },
         220, 22,
         function() return Theme.GetSchemeKey() end,
@@ -653,7 +654,7 @@ end
 
 -- Page 5: Import / Export
 local function buildImportExportPage(panel)
-    local card = Theme.CreateCard(panel, "Pawn v1 & OneGear v1 Strings")
+    local card = Theme.CreateCard(panel, L["Pawn v1 & OneGear v1 Strings"])
     card:SetAllPoints(panel)
 
     local boxBg = CreateFrame("Frame", nil, card)
@@ -679,7 +680,7 @@ local function buildImportExportPage(panel)
     previewTxt:SetPoint("TOPLEFT", 12, -252)
     previewTxt:SetPoint("TOPRIGHT", -12, -252)
     previewTxt:SetJustifyH("LEFT")
-    previewTxt:SetText("Paste a Pawn v1 or OneGear v1 string above to preview.")
+    previewTxt:SetText(L["Paste a Pawn v1 or OneGear v1 string above to preview."])
     Theme.ColorText(previewTxt, "textDim")
 
     local statusTxt = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -691,12 +692,12 @@ local function buildImportExportPage(panel)
     editBox:SetScript("OnTextChanged", function(self)
         local text = self:GetText()
         if not text or text == "" then
-            previewTxt:SetText("Paste a Pawn v1 or OneGear v1 string above to preview.")
+            previewTxt:SetText(L["Paste a Pawn v1 or OneGear v1 string above to preview."])
             return
         end
         local ok, info = Engine.ParseImportString(text)
         if ok then
-            previewTxt:SetText(string.format("|cff66ff99Valid %s %s|r: '%s' | Class=%s | Role=%s | %d stats | %d overrides",
+            previewTxt:SetText(string.format("|cff66ff99" .. L["Valid %s %s"] .. "|r: '%s' | %s | %s | %d | %d",
                 info.format, info.version, info.label, info.class, info.role, info.statCount, info.overrideCount))
         else
             previewTxt:SetText("|cffffaa33" .. tostring(info) .. "|r")
@@ -705,7 +706,7 @@ local function buildImportExportPage(panel)
 
     local expLbl = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     expLbl:SetPoint("BOTTOMLEFT", 12, 46)
-    expLbl:SetText("Export Scale:")
+    expLbl:SetText(L["Export Scale:"])
     Theme.ColorText(expLbl, "textDim")
 
     local expPrev = Theme.CreateButton(card, "<", 22, 20, "default")
@@ -747,38 +748,38 @@ local function buildImportExportPage(panel)
         end
     end)
 
-    local btnImport = Theme.CreateButton(card, "Import Scale", 118, 24, "accent", function()
+    local btnImport = Theme.CreateButton(card, L["Import Scale"], 118, 24, "accent", function()
         local ok, msg, newKey = Engine.ImportString(editBox:GetText())
         if ok then
             statusTxt:SetText("|cff66ff99" .. msg .. "|r")
             if newKey then selectedWeightScaleKey = newKey end
             printMsg(msg)
         else
-            statusTxt:SetText("|cffff6666Error: " .. tostring(msg) .. "|r")
+            statusTxt:SetText("|cffff6666" .. L["Error: "] .. tostring(msg) .. "|r")
         end
     end)
     btnImport:SetPoint("BOTTOMLEFT", 12, 12)
 
-    local btnExpOG = Theme.CreateButton(card, "Export OneGear v1", 136, 24, "default", function()
+    local btnExpOG = Theme.CreateButton(card, L["Export OneGear v1"], 136, 24, "default", function()
         local s = getExportScale()
         if s then
             local str = Engine.ExportString(s.scaleKey, "onegear")
             editBox:SetText(str or "")
             editBox.HighlightText(editBox)
             editBox:SetFocus()
-            statusTxt:SetText("Exported '" .. s.label .. "' (OneGear v1). Ctrl+C to copy.")
+            statusTxt:SetText(string.format(L["Exported '%s' (OneGear v1). Ctrl+C to copy."], s.label))
         end
     end)
     btnExpOG:SetPoint("LEFT", btnImport, "RIGHT", 8, 0)
 
-    local btnExpPawn = Theme.CreateButton(card, "Export Pawn v1", 122, 24, "default", function()
+    local btnExpPawn = Theme.CreateButton(card, L["Export Pawn v1"], 122, 24, "default", function()
         local s = getExportScale()
         if s then
             local str = Engine.ExportString(s.scaleKey, "pawn")
             editBox:SetText(str or "")
             editBox.HighlightText(editBox)
             editBox:SetFocus()
-            statusTxt:SetText("Exported '" .. s.label .. "' (Pawn v1). Ctrl+C to copy.")
+            statusTxt:SetText(string.format(L["Exported '%s' (Pawn v1). Ctrl+C to copy."], s.label))
         end
     end)
     btnExpPawn:SetPoint("LEFT", btnExpOG, "RIGHT", 8, 0)
@@ -788,33 +789,33 @@ end
 
 -- Page 6: Custom Item Overrides
 local function buildOverridesPage(panel)
-    local addCard = Theme.CreateCard(panel, "Add Item Override")
+    local addCard = Theme.CreateCard(panel, L["Add Item Override"])
     addCard:SetPoint("TOPLEFT", 0, 0)
     addCard:SetPoint("TOPRIGHT", 0, 0)
     addCard:SetHeight(98)
 
     local lblId = addCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     lblId:SetPoint("TOPLEFT", 12, -38)
-    lblId:SetText("Item ID:")
+    lblId:SetText(L["Item ID:"])
     Theme.ColorText(lblId, "textDim")
     local inId = Theme.CreateInput(addCard, 78, 22, true)
     inId:SetPoint("LEFT", lblId, "RIGHT", 6, 0)
 
     local lblScore = addCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     lblScore:SetPoint("LEFT", inId, "RIGHT", 14, 0)
-    lblScore:SetText("Bonus EP:")
+    lblScore:SetText(L["Bonus EP:"])
     Theme.ColorText(lblScore, "textDim")
     local inScore = Theme.CreateInput(addCard, 72, 22, false)
     inScore:SetPoint("LEFT", lblScore, "RIGHT", 6, 0)
 
     local lblNote = addCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     lblNote:SetPoint("TOPLEFT", 12, -68)
-    lblNote:SetText("Note:")
+    lblNote:SetText(L["Note:"])
     Theme.ColorText(lblNote, "textDim")
     local inNote = Theme.CreateInput(addCard, 275, 22, false)
     inNote:SetPoint("LEFT", lblNote, "RIGHT", 20, 0)
 
-    local listCard = Theme.CreateCard(panel, "Saved User Overrides")
+    local listCard = Theme.CreateCard(panel, L["Saved User Overrides"])
     listCard:SetPoint("TOPLEFT", addCard, "BOTTOMLEFT", 0, -10)
     listCard:SetPoint("BOTTOMRIGHT", 0, 0)
 
@@ -856,16 +857,16 @@ local function buildOverridesPage(panel)
         end
     end
 
-    local saveBtn = Theme.CreateButton(addCard, "Save Override", 118, 22, "accent", function()
+    local saveBtn = Theme.CreateButton(addCard, L["Save Override"], 118, 22, "accent", function()
         local id = tonumber(inId:GetText())
         local sc = tonumber(inScore:GetText())
         if not id or not sc then
-            printMsg("Enter valid Item ID and Bonus EP.")
+            printMsg(L["Enter valid Item ID and Bonus EP."])
             return
         end
         _G.OneGearDB.userOverrides[id] = {
             score = sc,
-            note = (inNote:GetText() ~= "" and inNote:GetText()) or "User override",
+            note = (inNote:GetText() ~= "" and inNote:GetText()) or L["User override"],
             replaceHeuristics = true,
         }
         inId:SetText(""); inScore:SetText(""); inNote:SetText("")
@@ -882,7 +883,7 @@ local function updateCharBadge()
     local classFile, classLocal = Compat.GetPlayerClass()
     local hex = Compat.GetClassColorHex(classFile)
     local band = Engine.GetBand()
-    local bandText = (band == "max") and "Level 60" or string.format("Lvl %d (%s)", Compat.GetPlayerLevel(), Engine.GetBandShortLabel(band))
+    local bandText = (band == "max") and L["Level 60"] or string.format(L["Lvl %d (%s)"], Compat.GetPlayerLevel(), Engine.GetBandShortLabel(band))
     charBadgeFS:SetText(string.format("|cff%s%s|r\n|cff9aa6c0%s|r", hex, classLocal, bandText))
 end
 
@@ -932,7 +933,7 @@ local function ensureWindow()
 
     local brandSub = sidebar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     brandSub:SetPoint("TOPLEFT", 54, -32)
-    brandSub:SetText("Gear Advisor")
+    brandSub:SetText(L["Gear Advisor"])
     Theme.ColorText(brandSub, "textMuted")
 
     local verPill = CreateFrame("Frame", nil, sidebar)
@@ -1057,14 +1058,14 @@ local function ensureWindow()
 
     local ftrTip = footer:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     ftrTip:SetPoint("LEFT", 14, 0)
-    ftrTip:SetText("Hold Shift over items for full math")
+    ftrTip:SetText(L["Hold Shift over items for full math"])
     Theme.ColorText(ftrTip, "textMuted")
 
-    local btnCloseFtr = Theme.CreateButton(footer, "Close", 66, 22, "default", function() mainFrame:Hide() end)
+    local btnCloseFtr = Theme.CreateButton(footer, L["Close"], 66, 22, "default", function() mainFrame:Hide() end)
     btnCloseFtr:SetPoint("RIGHT", -10, 0)
-    local btnDiagFtr = Theme.CreateButton(footer, "Run Diag", 76, 22, "default", function() UI.RunDiag() end)
+    local btnDiagFtr = Theme.CreateButton(footer, L["Run Diag"], 76, 22, "default", function() UI.RunDiag() end)
     btnDiagFtr:SetPoint("RIGHT", btnCloseFtr, "LEFT", -6, 0)
-    local btnBlizzFtr = Theme.CreateButton(footer, "Blizzard Settings", 114, 22, "default", function()
+    local btnBlizzFtr = Theme.CreateButton(footer, L["Blizzard Settings"], 114, 22, "default", function()
         if OG.BlizzardSettings and OG.BlizzardSettings.Open then OG.BlizzardSettings.Open() end
     end)
     btnBlizzFtr:SetPoint("RIGHT", btnDiagFtr, "LEFT", -6, 0)
@@ -1161,7 +1162,7 @@ function UI.RunDiag()
         }
     end
 
-    printMsg(string.format("Diag scanned %d gear items: %d unrecognized effect lines.", itemsScanned, unparsedCount))
+    printMsg(string.format(L["Diag scanned %d gear items: %d unrecognized effect lines."], itemsScanned, unparsedCount))
     for _, s in ipairs(samples) do
         print("  " .. s)
     end
@@ -1248,7 +1249,7 @@ function UI.RegisterSlashCommands()
             local cur = _G.OneGearDB.settings.detailedBreakdown
             _G.OneGearDB.settings.detailedBreakdown = not cur
             Engine.InvalidateCache(true)
-            printMsg("Detailed tooltip breakdown: " .. (_G.OneGearDB.settings.detailedBreakdown and "ON" or "OFF"))
+            printMsg(L["Detailed tooltip breakdown: "] .. (_G.OneGearDB.settings.detailedBreakdown and L["ON"] or L["OFF"]))
         elseif cmd == "diag" then
             UI.RunDiag()
         elseif cmd == "scale" then
@@ -1259,13 +1260,13 @@ function UI.RegisterSlashCommands()
                 local vis = _G.OneGearCharDB.visibleScales
                 vis[target.scaleKey] = not vis[target.scaleKey]
                 Engine.InvalidateCache()
-                printMsg(string.format("Scale '%s': %s", target.label, vis[target.scaleKey] and "ENABLED" or "DISABLED"))
+                printMsg(string.format(L["Scale '%s': %s"], target.label, vis[target.scaleKey] and L["ENABLED"] or L["DISABLED"]))
             else
                 local names = {}
                 for _, s in ipairs(Engine.GetAvailableScales(classFile)) do
                     table.insert(names, s.key)
                 end
-                printMsg("Available scales: " .. table.concat(names, ", "))
+                printMsg(L["Available scales: "] .. table.concat(names, ", "))
             end
         elseif cmd == "override" then
             local sub, arg2 = rest:match("^(%S+)%s*(.*)$")
@@ -1274,7 +1275,7 @@ function UI.RegisterSlashCommands()
                 if id and _G.OneGearDB.userOverrides then
                     _G.OneGearDB.userOverrides[id] = nil
                     Engine.InvalidateCache()
-                    printMsg("Cleared override for item " .. id)
+                    printMsg(string.format(L["Cleared override for item %d"], id))
                 end
             else
                 local idStr, scoreStr, note = rest:match("^(%d+)%s+(%-?%d+%.?%d*)%s*(.*)$")
@@ -1282,11 +1283,11 @@ function UI.RegisterSlashCommands()
                 if id and sc then
                     _G.OneGearDB.userOverrides[id] = {
                         score = sc,
-                        note = (note ~= "" and note) or "Chat override",
+                        note = (note ~= "" and note) or L["User override"],
                         replaceHeuristics = true,
                     }
                     Engine.InvalidateCache()
-                    printMsg(string.format("Set override [%d] = %+.1f (%s)", id, sc, _G.OneGearDB.userOverrides[id].note))
+                    printMsg(string.format(L["Set override [%d] = %+.1f (%s)"], id, sc, _G.OneGearDB.userOverrides[id].note))
                 else
                     printMsg("Usage: /og override <itemID> <score> [note]  OR  /og override clear <itemID>")
                 end

@@ -1,7 +1,7 @@
 local ADDON_NAME, OG = ...
 
 OG.ADDON_NAME = ADDON_NAME
-OG.VERSION = "1.0.4"
+OG.VERSION = "1.0.5"
 
 local Compat = {}
 OG.Compat = Compat
@@ -18,6 +18,8 @@ Compat.IS_FOREVER = (WOW_PROJECT_CAMELOT ~= nil and WOW_PROJECT_ID == WOW_PROJEC
 Compat.IS_RETAIL = (WOW_PROJECT_MAINLINE ~= nil and WOW_PROJECT_ID == WOW_PROJECT_MAINLINE)
 Compat.FLAVOR = Compat.IS_FOREVER and "forever" or (Compat.IS_RETAIL and "retail" or "classic")
 Compat.MAX_LEVEL = Compat.IS_FOREVER and 60 or (GetMaxPlayerLevel and GetMaxPlayerLevel() or 60)
+Compat.LOCALE = (GetLocale and GetLocale()) or "enUS"
+Compat.IS_ENGLISH = (Compat.LOCALE == "enUS" or Compat.LOCALE == "enGB")
 
 -- Secret-value guards (WoW 12.x / Forever 16001+)
 function Compat.IsSecret(val)

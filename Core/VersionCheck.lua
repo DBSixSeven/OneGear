@@ -1,4 +1,5 @@
 local _, OG = ...
+local L = OG.L
 
 local VersionCheck = {}
 OG.VersionCheck = VersionCheck
@@ -40,7 +41,7 @@ local function notifyIfOutdated(remoteVer)
     if not VersionCheck.IsNewerVersion(remoteVer, OG.VERSION) then return end
     notifiedThisSession = true
     print(string.format(
-        "|cff66ccffOneGear:|r A newer version (|cff33ff66v%s|r) is available! You are running v%s — update on CurseForge or GitHub.",
+        "|cff66ccffOneGear:|r " .. L["A newer version (|cff33ff66v%s|r) is available! You are running v%s — update on CurseForge or GitHub."],
         remoteVer, OG.VERSION
     ))
 end

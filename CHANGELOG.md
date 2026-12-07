@@ -1,5 +1,9 @@
 # OneGear Changelog
 
+## 1.0.5
+- **Full Multi-Language Support (All 11 WoW Forever Locales):** OneGear's tooltips, options window, Blizzard Settings panel, Character Window button, and chat alerts are now translated into **English**, **German (`deDE`)**, **French (`frFR`)**, **Spanish (`esES`/`esMX`)**, **Portuguese (`ptBR`)**, **Italian (`itIT`)**, **Russian (`ruRU`)**, **Korean (`koKR`)**, **Simplified Chinese (`zhCN`)**, and **Traditional Chinese (`zhTW`)**.
+- **Language-Independent Gear & Effect Scoring:** Added localized stat/tooltip recognition, European decimal-comma handling (e.g. `53,9` DPS), locale-safe curated item overrides, and an item-ID effect database so trinkets, procs, on-use items, and set bonuses score accurately in every WoW client language.
+
 ## 1.0.4
 - **DaylightUI Need / Greed Loot Roll Arrows:** Green upgrade arrows now appear directly on **DaylightUI** group loot roll cards as well as Blizzard's default roll frames.
 - **No Upgrade Tooltips on Consumables & Non-Gear Items:** Food, drinks, potions, scrolls, reagents, and other non-equippable items are no longer scored or shown as `+100% upgrade` in tooltips.

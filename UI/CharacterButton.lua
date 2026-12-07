@@ -1,6 +1,7 @@
 local _, OG = ...
 local Engine = OG.Engine
 local Theme = OG.Theme
+local L = OG.L
 
 local CharacterButton = {}
 OG.CharacterButton = CharacterButton
@@ -110,9 +111,9 @@ local function createButton()
             local vis = Engine.GetVisibleScales()
             local names = {}
             for _, s in ipairs(vis) do table.insert(names, s.label) end
-            GameTooltip:AddLine("Active: " .. (#names > 0 and table.concat(names, ", ") or "Default"), 0.85, 0.88, 0.95, true)
-            GameTooltip:AddLine("Left-click: Open OneGear", 0.42, 0.85, 0.60)
-            GameTooltip:AddLine("Right-click: Stat Weight Builder", 0.42, 0.85, 0.60)
+            GameTooltip:AddLine(L["Active: "] .. (#names > 0 and table.concat(names, ", ") or L["Default"]), 0.85, 0.88, 0.95, true)
+            GameTooltip:AddLine(L["Left-click: Open OneGear"], 0.42, 0.85, 0.60)
+            GameTooltip:AddLine(L["Right-click: Stat Weight Builder"], 0.42, 0.85, 0.60)
             GameTooltip:Show()
         end
     end)

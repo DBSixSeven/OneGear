@@ -118,4 +118,5 @@ jobs:
           add-paths: |
             Data/Weights_Forever.lua
             Data/Overrides_Forever.lua
+            Data/ItemEffects_Forever.lua
             tools/forever_db_snapshot.json

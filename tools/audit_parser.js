@@ -19,7 +19,7 @@ const REPORT_PATH = path.join(__dirname, 'parser_audit_report.md');
 
 const WOWSIMS_DB_URL = 'https://raw.githubusercontent.com/wowsims/forever/master/assets/database/db.json';
 const AZEROTH_API = 'https://azeroth.wiki/api/forever/items';
-const UA = { 'User-Agent': 'OneGear-ParserAudit/1.0.4' };
+const UA = { 'User-Agent': 'OneGear-ParserAudit/1.0.5' };
 
 const argv = process.argv.slice(2);
 function getFlagValue(name, fallback) {

@@ -20,8 +20,36 @@ end
 
 local function parseNumber(numStr)
     if not numStr then return nil end
-    local s = tostring(numStr):gsub(",", ""):gsub("%s+", "")
+    local s = tostring(numStr):gsub("\194\160", ""):gsub("%s+", "")
+    if s == "" then return nil end
+    local lastDot = s:match("^.*()%.")
+    local lastComma = s:match("^.*(),")
+    if lastDot and lastComma then
+        if lastComma > lastDot then
+            s = s:gsub("%.", ""):gsub(",", ".")
+        else
+            s = s:gsub(",", "")
+        end
+    elseif lastComma then
+        if s:match("^%d+,%d%d%d$") then
+            s = s:gsub(",", "")
+        else
+            s = s:gsub(",", ".")
+        end
+    end
     return tonumber(s)
+end
+
+-- Convert a localized Blizzard format string (e.g. WEAPON_SPEED, DPS_TEMPLATE) into a Lua 5.1 pattern.
+local function formatToPattern(fmt, anchored)
+    if type(fmt) ~= "string" or fmt == "" then return nil end
+    local pat = fmt:gsub("([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1")
+    pat = pat:gsub("%%%%%d*%$?%.?%d*[df]", "([%%d%%.,%%s]-)")
+    pat = pat:gsub("%%%%%d*%$?s", "(.+)")
+    if anchored then
+        pat = "^" .. pat .. "$"
+    end
+    return pat
 end
 
 local function addStat(stats, key, amount)
@@ -94,6 +122,117 @@ local STAT_NAME_MAP = {
     ["holy spell damage"]     = "HolySpellDamage",
 }
 
+local GLOBAL_STAT_NAMES = {
+    { "ITEM_MOD_STRENGTH_SHORT",                 "Strength" },
+    { "ITEM_MOD_AGILITY_SHORT",                  "Agility" },
+    { "ITEM_MOD_STAMINA_SHORT",                  "Stamina" },
+    { "ITEM_MOD_INTELLECT_SHORT",                "Intellect" },
+    { "ITEM_MOD_SPIRIT_SHORT",                   "Spirit" },
+    { "ITEM_MOD_HEALTH_SHORT",                   "Health" },
+    { "ITEM_MOD_MANA_SHORT",                     "Mana" },
+    { "ITEM_MOD_ATTACK_POWER_SHORT",             "Ap" },
+    { "ITEM_MOD_RANGED_ATTACK_POWER_SHORT",      "Rap" },
+    { "ITEM_MOD_FERAL_ATTACK_POWER_SHORT",       "FeralAp" },
+    { "ITEM_MOD_SPELL_POWER_SHORT",              "SpellDamage" },
+    { "ITEM_MOD_SPELL_DAMAGE_DONE_SHORT",        "SpellDamage" },
+    { "ITEM_MOD_SPELL_HEALING_DONE_SHORT",       "Healing" },
+    { "ITEM_MOD_MANA_REGENERATION_SHORT",        "Mp5" },
+    { "ITEM_MOD_POWER_REGEN0_SHORT",             "Mp5" },
+    { "ITEM_MOD_HEALTH_REGENERATION_SHORT",      "Hp5" },
+    { "ITEM_MOD_CRIT_RATING_SHORT",              "CritRating" },
+    { "ITEM_MOD_CRIT_MELEE_RATING_SHORT",        "CritRating" },
+    { "ITEM_MOD_CRIT_RANGED_RATING_SHORT",       "CritRating" },
+    { "ITEM_MOD_CRIT_SPELL_RATING_SHORT",        "CritRating" },
+    { "ITEM_MOD_HIT_RATING_SHORT",               "HitRating" },
+    { "ITEM_MOD_HIT_MELEE_RATING_SHORT",         "HitRating" },
+    { "ITEM_MOD_HIT_RANGED_RATING_SHORT",        "HitRating" },
+    { "ITEM_MOD_HIT_SPELL_RATING_SHORT",         "HitRating" },
+    { "ITEM_MOD_HASTE_RATING_SHORT",             "HasteRating" },
+    { "ITEM_MOD_HASTE_MELEE_RATING_SHORT",       "HasteRating" },
+    { "ITEM_MOD_HASTE_RANGED_RATING_SHORT",      "HasteRating" },
+    { "ITEM_MOD_HASTE_SPELL_RATING_SHORT",       "HasteRating" },
+    { "ITEM_MOD_EXPERTISE_RATING_SHORT",         "ExpertiseRating" },
+    { "ITEM_MOD_DEFENSE_SKILL_RATING_SHORT",     "DefenseRating" },
+    { "ITEM_MOD_DODGE_RATING_SHORT",             "DodgeRating" },
+    { "ITEM_MOD_PARRY_RATING_SHORT",             "ParryRating" },
+    { "ITEM_MOD_BLOCK_RATING_SHORT",             "BlockRating" },
+    { "ITEM_MOD_BLOCK_VALUE_SHORT",              "BlockValue" },
+    { "ITEM_MOD_ARMOR_PENETRATION_RATING_SHORT", "ArmorPenetration" },
+    { "ITEM_MOD_SPELL_PENETRATION_SHORT",        "SpellPenetration" },
+    { "STAT_STRENGTH",                           "Strength" },
+    { "STAT_AGILITY",                            "Agility" },
+    { "STAT_STAMINA",                            "Stamina" },
+    { "STAT_INTELLECT",                          "Intellect" },
+    { "STAT_SPIRIT",                             "Spirit" },
+    { "ARMOR",                                   "Armor" },
+    { "HEALTH",                                  "Health" },
+    { "MANA",                                    "Mana" },
+    { "RESISTANCE0_NAME",                        "Armor" },
+    { "RESISTANCE1_NAME",                        "HolyResist" },
+    { "RESISTANCE2_NAME",                        "FireResist" },
+    { "RESISTANCE3_NAME",                        "NatureResist" },
+    { "RESISTANCE4_NAME",                        "FrostResist" },
+    { "RESISTANCE5_NAME",                        "ShadowResist" },
+    { "RESISTANCE6_NAME",                        "ArcaneResist" },
+    { "ITEM_RESIST_ALL",                         "AllResist" },
+}
+for _, pair in ipairs(GLOBAL_STAT_NAMES) do
+    local g = _G[pair[1]]
+    if type(g) == "string" and g ~= "" then
+        local low = g:lower():gsub("^%s+", ""):gsub("%s+$", "")
+        if not STAT_NAME_MAP[low] then
+            STAT_NAME_MAP[low] = pair[2]
+        end
+    end
+end
+
+local PAT_SPEED = formatToPattern(_G.WEAPON_SPEED, false)
+    or (_G.SPEED and formatToPattern(_G.SPEED .. " %.2f", false))
+local PAT_DPS = formatToPattern(_G.DPS_TEMPLATE, true)
+local PAT_ARMOR = formatToPattern(_G.ARMOR_TEMPLATE, true)
+local PAT_BLOCK = formatToPattern(_G.SHIELD_BLOCK_TEMPLATE, true)
+local PAT_SET_BONUS = formatToPattern(_G.ITEM_SET_BONUS_GRAY, true)
+local PAT_CD_HOUR = formatToPattern(_G.ITEM_COOLDOWN_TIME_HOUR, false)
+local PAT_CD_MIN = formatToPattern(_G.ITEM_COOLDOWN_TIME_MIN, false)
+local PAT_CD_SEC = formatToPattern(_G.ITEM_COOLDOWN_TIME_SEC, false)
+
+local function buildTriggerList(globalVal, englishFallback)
+    local out = {}
+    local seen = {}
+    local function add(s)
+        if type(s) ~= "string" or s == "" then return end
+        local clean = s:gsub("%s+$", ""):gsub("[:：]$", ""):gsub("%s+$", "")
+        if clean ~= "" and not seen[clean] then
+            seen[clean] = true
+            table.insert(out, clean)
+        end
+    end
+    add(globalVal)
+    add(englishFallback)
+    return out
+end
+
+local TRIGGERS_USE = buildTriggerList(_G.ITEM_SPELL_TRIGGER_ONUSE, "Use")
+local TRIGGERS_EQUIP = buildTriggerList(_G.ITEM_SPELL_TRIGGER_ONEQUIP, "Equip")
+local TRIGGERS_COH = buildTriggerList(_G.ITEM_SPELL_TRIGGER_ONPROC, "Chance on hit")
+
+local function matchTriggerPrefix(line, triggers)
+    if type(line) ~= "string" or line == "" then return nil end
+    local low = line:lower()
+    for _, trig in ipairs(triggers) do
+        local tLow = trig:lower()
+        local n = #tLow
+        if low:sub(1, n) == tLow then
+            local rest = line:sub(n + 1)
+            local colonBody = rest:match("^%s*:%s*(.+)$") or rest:match("^%s*：%s*(.+)$")
+            if colonBody then
+                return colonBody
+            end
+        end
+    end
+    return nil
+end
+
 local function lookupStatName(raw)
     if not raw then return nil end
     local k = raw:lower():gsub("^your%s+", ""):gsub("^to%s+", ""):gsub("%.$", ""):gsub("^%s+", ""):gsub("%s+$", "")
@@ -115,6 +254,27 @@ end
 
 local function parseCooldownSeconds(text)
     if not text then return nil end
+    if PAT_CD_HOUR then
+        local gh = text:match(PAT_CD_HOUR)
+        if gh then
+            local n = parseNumber(gh)
+            if n then return n * 3600 end
+        end
+    end
+    if PAT_CD_MIN then
+        local gm = text:match(PAT_CD_MIN)
+        if gm then
+            local n = parseNumber(gm)
+            if n then return n * 60 end
+        end
+    end
+    if PAT_CD_SEC then
+        local gs = text:match(PAT_CD_SEC)
+        if gs then
+            local n = parseNumber(gs)
+            if n then return n end
+        end
+    end
     local cdClause = text:match("(%d+%.?%d*%s*[%a]+%s*[Cc]ooldown)")
     local target = cdClause or text
     if not cdClause and (text:find("for%s+%d") or text:find("every%s+%d") or text:find("over%s+%d")) then
@@ -288,6 +448,20 @@ local function parsePlainStatLine(line, stats)
             if sign == "-" then v = -v end
             local cleaned = rest:gsub("%.$", "")
             local key = lookupStatName(cleaned)
+            if key then
+                addStat(stats, key, v)
+                return true
+            end
+        end
+    end
+
+    -- "<Stat> +X" or "<Stat> -X" (used in koKR, zhCN, etc.)
+    local rest2, sign2, num2 = line:match("^(.-)%s*([%+%-])(%d[%d,%.]*)%%?$")
+    if num2 and rest2 and rest2 ~= "" and not rest2:find("%d") then
+        local v = parseNumber(num2)
+        if v then
+            if sign2 == "-" then v = -v end
+            local key = lookupStatName(rest2)
             if key then
                 addStat(stats, key, v)
                 return true
@@ -1046,14 +1220,24 @@ local API_STAT_MAP = {
     ITEM_MOD_ATTACK_POWER_SHORT           = "Ap",
     ITEM_MOD_RANGED_ATTACK_POWER_SHORT    = "Rap",
     ITEM_MOD_FERAL_ATTACK_POWER_SHORT     = "FeralAp",
-    ITEM_MOD_SPELL_POWER_SHORT            = "SpellDamage",
-    ITEM_MOD_SPELL_DAMAGE_DONE_SHORT      = "SpellDamage",
-    ITEM_MOD_SPELL_HEALING_DONE_SHORT     = "Healing",
-    ITEM_MOD_MANA_REGENERATION_SHORT      = "Mp5",
-    ITEM_MOD_HEALTH_REGENERATION_SHORT    = "Hp5",
-    ITEM_MOD_CRIT_RATING_SHORT            = "CritRating",
-    ITEM_MOD_HIT_RATING_SHORT             = "HitRating",
-    ITEM_MOD_HASTE_RATING_SHORT           = "HasteRating",
+    ITEM_MOD_SPELL_POWER_SHORT              = "SpellDamage",
+    ITEM_MOD_SPELL_DAMAGE_DONE_SHORT        = "SpellDamage",
+    ITEM_MOD_SPELL_HEALING_DONE_SHORT       = "Healing",
+    ITEM_MOD_MANA_REGENERATION_SHORT        = "Mp5",
+    ITEM_MOD_POWER_REGEN0_SHORT             = "Mp5",
+    ITEM_MOD_HEALTH_REGENERATION_SHORT      = "Hp5",
+    ITEM_MOD_CRIT_RATING_SHORT              = "CritRating",
+    ITEM_MOD_CRIT_MELEE_RATING_SHORT        = "CritRating",
+    ITEM_MOD_CRIT_RANGED_RATING_SHORT       = "CritRating",
+    ITEM_MOD_CRIT_SPELL_RATING_SHORT        = "CritRating",
+    ITEM_MOD_HIT_RATING_SHORT               = "HitRating",
+    ITEM_MOD_HIT_MELEE_RATING_SHORT         = "HitRating",
+    ITEM_MOD_HIT_RANGED_RATING_SHORT        = "HitRating",
+    ITEM_MOD_HIT_SPELL_RATING_SHORT         = "HitRating",
+    ITEM_MOD_HASTE_RATING_SHORT             = "HasteRating",
+    ITEM_MOD_HASTE_MELEE_RATING_SHORT       = "HasteRating",
+    ITEM_MOD_HASTE_RANGED_RATING_SHORT      = "HasteRating",
+    ITEM_MOD_HASTE_SPELL_RATING_SHORT       = "HasteRating",
     ITEM_MOD_EXPERTISE_RATING_SHORT       = "ExpertiseRating",
     ITEM_MOD_DEFENSE_SKILL_RATING_SHORT   = "DefenseRating",
     ITEM_MOD_DODGE_RATING_SHORT           = "DodgeRating",
@@ -1134,24 +1318,25 @@ function Parser.ParseItem(itemLink, tooltipData, classFile, tooltipFrame)
             local right = line.right or ""
 
             -- Right-column weapon speed
-            local spd = right:match("Speed (%d+%.?%d*)")
+            local spd = (PAT_SPEED and right:match(PAT_SPEED)) or right:match("Speed (%d+[%.,]?%d*)")
             if spd then
-                parsed.weaponSpeed = tonumber(spd)
+                parsed.weaponSpeed = parseNumber(spd)
             end
 
             local handled = false
 
             -- 1. Weapon damage / DPS / Armor / Block
             if left ~= "" then
-                local d1, d2 = left:match("^(%d[%d,]*) %- (%d[%d,]*) .*Damage$")
-                if d1 and d2 then
+                local d1, d2 = left:match("^(%d[%d,%s]*)%s*%-%s*(%d[%d,%s]*)%s+.*Damage$")
+                    or left:match("^(%d[%d,%s]*)%s*%-%s*(%d[%d,%s]*)%s+[^%d]+$")
+                if d1 and d2 and not left:find("%(") and not left:find("/") then
                     parsed.minDmg = parseNumber(d1)
                     parsed.maxDmg = parseNumber(d2)
                     handled = true
                 end
 
                 if not handled then
-                    local dps = left:match("^%(([%d%,%.]+) damage per second%)$")
+                    local dps = (PAT_DPS and left:match(PAT_DPS)) or left:match("^%(([%d%,%.]+) damage per second%)$")
                     if dps then
                         local v = parseNumber(dps)
                         if v then
@@ -1162,7 +1347,7 @@ function Parser.ParseItem(itemLink, tooltipData, classFile, tooltipFrame)
                 end
 
                 if not handled then
-                    local armor = left:match("^(%d[%d,]*) Armor$")
+                    local armor = (PAT_ARMOR and left:match(PAT_ARMOR)) or left:match("^(%d[%d,%s]*) Armor$")
                     if armor then
                         addStat(parsed.baseStats, "Armor", parseNumber(armor))
                         handled = true
@@ -1170,7 +1355,7 @@ function Parser.ParseItem(itemLink, tooltipData, classFile, tooltipFrame)
                 end
 
                 if not handled then
-                    local blkVal = left:match("^(%d[%d,]*) Block$")
+                    local blkVal = (PAT_BLOCK and left:match(PAT_BLOCK)) or left:match("^(%d[%d,%s]*) Block$")
                     if blkVal then
                         addStat(parsed.baseStats, "BlockValue", parseNumber(blkVal))
                         handled = true
@@ -1180,8 +1365,8 @@ function Parser.ParseItem(itemLink, tooltipData, classFile, tooltipFrame)
 
             -- 2. Set header and set bonuses
             if not handled and left ~= "" then
-                local sName, sCur, sTot = left:match("^(.-) %((%d+)/(%d+)%)$")
-                if sName and sCur and sTot and not left:match("^%(") then
+                local sName, sCur, sTot = left:match("^(.-)%s*[%(（](%d+)/(%d+)[%)）]$")
+                if sName and sCur and sTot and not left:match("^[%(（]") then
                     parsed.setName = sName
                     parsed.setEquippedCount = tonumber(sCur) or 0
                     parsed.setTotalCount = tonumber(sTot) or 0
@@ -1190,9 +1375,12 @@ function Parser.ParseItem(itemLink, tooltipData, classFile, tooltipFrame)
             end
 
             if not handled and left ~= "" then
-                local reqPieces, bonusText = left:match("^%((%d+)%) Set: (.+)$")
+                local reqPieces, bonusText = (PAT_SET_BONUS and left:match(PAT_SET_BONUS))
+                if not (reqPieces and bonusText) then
+                    reqPieces, bonusText = left:match("^%((%d+)%) Set: (.+)$")
+                end
                 if reqPieces and bonusText then
-                    local thr = tonumber(reqPieces) or 0
+                    local thr = parseNumber(reqPieces) or 0
                     local bStats, bEffects, bUnparsed = {}, {}, {}
                     Parser.ParseEffectText(bonusText, bStats, bEffects, bUnparsed, classFile)
                     table.insert(parsed.setBonuses, {
@@ -1216,15 +1404,13 @@ function Parser.ParseItem(itemLink, tooltipData, classFile, tooltipFrame)
 
             -- 4. Use: lines (checking rightText and next line for cooldown)
             if not handled and left ~= "" then
-                local useBody = left:match("^Use:%s*(.+)$")
+                local useBody = matchTriggerPrefix(left, TRIGGERS_USE)
                 if useBody then
                     local cd = parseCooldownSeconds(right) or parseCooldownSeconds(useBody)
                     if not cd and lines[i + 1] and lines[i + 1].left then
                         local nextL = lines[i + 1].left
-                        if nextL:find("[Cc]ooldown") then
-                            cd = parseCooldownSeconds(nextL)
-                            if cd then skipNextCooldownLine = true end
-                        end
+                        cd = parseCooldownSeconds(nextL)
+                        if cd then skipNextCooldownLine = true end
                     end
                     if not parseUseEffect(useBody, cd, parsed.effects) then
                         table.insert(parsed.unparsedEffects, left)
@@ -1235,7 +1421,7 @@ function Parser.ParseItem(itemLink, tooltipData, classFile, tooltipFrame)
 
             -- 5. Chance on hit: and Equip: procs/stats
             if not handled and left ~= "" then
-                local cohBody = left:match("^Chance on hit:%s*(.+)$")
+                local cohBody = matchTriggerPrefix(left, TRIGGERS_COH)
                 if cohBody then
                     if not parseProcEffect("Chance on hit: ", cohBody, parsed.effects) then
                         table.insert(parsed.unparsedEffects, left)
@@ -1245,7 +1431,7 @@ function Parser.ParseItem(itemLink, tooltipData, classFile, tooltipFrame)
             end
 
             if not handled and left ~= "" then
-                local eqBody = left:match("^Equip:%s*(.+)$")
+                local eqBody = matchTriggerPrefix(left, TRIGGERS_EQUIP)
                 if eqBody then
                     local low = eqBody:lower()
                     local looksLikeProc = low:find("chance") or low:find("when struck") or low:find("extra attack")
@@ -1275,16 +1461,38 @@ function Parser.ParseItem(itemLink, tooltipData, classFile, tooltipFrame)
 
     -- Supplement only missing stats from C_Item.GetItemStats (never overwrite parsed tooltip values)
     local apiStats = Compat.GetItemStats(itemLink)
+    local hadApiStats = false
     if type(apiStats) == "table" then
         for apiKey, val in pairs(apiStats) do
             if type(val) == "number" and val ~= 0 then
+                hadApiStats = true
                 local canonical = API_STAT_MAP[apiKey]
                 if canonical and not parsed.baseStats[canonical] then
                     parsed.baseStats[canonical] = val
+                end
+                if apiKey == "ITEM_MOD_SPELL_POWER_SHORT" and not parsed.baseStats.Healing then
+                    parsed.baseStats.Healing = val
                 elseif apiKey == "ITEM_MOD_DAMAGE_PER_SECOND_SHORT" and not parsed.baseStats[dpsKey] then
                     parsed.baseStats[dpsKey] = val
                 end
             end
+        end
+    end
+
+    -- Language-independent structured effects fallback from ItemEffects_Forever.lua
+    if #parsed.effects == 0 and itemID and OG.Data and OG.Data.ItemEffects and OG.Data.ItemEffects[itemID] then
+        for _, eff in ipairs(OG.Data.ItemEffects[itemID]) do
+            table.insert(parsed.effects, eff)
+        end
+        parsed.effectsFromDB = true
+    end
+
+    -- Non-English clients rely on GetItemStats + ItemEffects + Overrides rather than English green-text regexes,
+    -- so suppress spurious unparsed effect warnings when the item is already covered by API stats or DB tables.
+    if not Compat.IS_ENGLISH and #parsed.unparsedEffects > 0 then
+        local hasOverride = itemID and OG.Data and OG.Data.Overrides and OG.Data.Overrides[itemID] ~= nil
+        if hadApiStats or parsed.effectsFromDB or hasOverride then
+            parsed.unparsedEffects = {}
         end
     end
 

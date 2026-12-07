@@ -22,7 +22,7 @@ const { stripTags, matchesOneGearParser } = require('./audit_parser');
 
 const WOWSIMS_DB_URL = 'https://raw.githubusercontent.com/wowsims/forever/master/assets/database/db.json';
 const AZEROTH_API = 'https://azeroth.wiki/api/forever/items';
-const UA = { 'User-Agent': 'OneGear-ItemWatcher/1.0.4' };
+const UA = { 'User-Agent': 'OneGear-ItemWatcher/1.0.5' };
 
 const SNAPSHOT_PATH_DEFAULT = path.join(__dirname, 'forever_db_snapshot.json');
 const REPORT_PATH = path.join(__dirname, 'item_changes_report.md');

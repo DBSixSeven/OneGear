@@ -17,12 +17,15 @@ const OVERRIDES_OUT = path.join(ROOT, 'Data', 'Overrides_Forever.lua');
 const MANIFEST_PATH = path.join(__dirname, 'curated_items.json');
 
 const WOWSIMS_RAW = 'https://raw.githubusercontent.com/wowsims/forever/master';
+const WOWSIMS_DB_URL = `${WOWSIMS_RAW}/assets/database/db.json`;
 const AZEROTH_API = 'https://azeroth.wiki/api/forever/items';
-const UA = { 'User-Agent': 'OneGear-DataSync/1.0.4' };
+const EFFECTS_OUT = path.join(ROOT, 'Data', 'ItemEffects_Forever.lua');
+const UA = { 'User-Agent': 'OneGear-DataSync/1.0.5' };
 
 const args = new Set(process.argv.slice(2));
 const WEIGHTS_ONLY = args.has('--weights-only');
 const OVERRIDES_ONLY = args.has('--overrides-only');
+const EFFECTS_ONLY = args.has('--effects-only');
 const DRY_RUN = args.has('--dry-run');
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -644,9 +647,172 @@ async function syncOverrides() {
   console.log(`[Overrides] Verified ${fetched}/${manifest.length} items from azeroth.wiki -> ${DRY_RUN ? '(dry-run)' : OVERRIDES_OUT}`);
 }
 
+const DB_STAT_ID_MAP = {
+  0: 'Strength',
+  1: 'Agility',
+  2: 'Stamina',
+  3: 'Intellect',
+  4: 'Healing',
+  5: 'SpellDamage',
+  6: 'ArcaneSpellDamage',
+  7: 'FireSpellDamage',
+  8: 'FrostSpellDamage',
+  9: 'HolySpellDamage',
+  10: 'NatureSpellDamage',
+  11: 'ShadowSpellDamage',
+  12: 'SpellPenetration',
+  13: 'Spirit',
+  14: 'Ap',
+  15: 'Rap',
+  16: 'FeralAp',
+  17: 'HitRating',
+  18: 'CritRating',
+  19: 'HasteRating',
+  20: 'ArmorPenetration',
+  21: 'ExpertiseRating',
+  22: 'DefenseRating',
+  23: 'BlockRating',
+  24: 'BlockValue',
+  25: 'DodgeRating',
+  26: 'ParryRating',
+  27: 'Armor',
+  28: 'Armor',
+  29: 'Health',
+  30: 'Mana',
+  31: 'Mp5',
+  32: 'ArcaneResist',
+  33: 'FireResist',
+  34: 'FrostResist',
+  35: 'NatureResist',
+  36: 'ShadowResist',
+  37: 'Ap',
+  38: 'Armor',
+  39: 'Hp5',
+};
+
+const DB_RATING_DIVISORS = {
+  CritRating: 'CRIT_RATING_PER_CRIT_PERCENT',
+  HitRating: 'HIT_RATING_PER_HIT_PERCENT',
+  HasteRating: 'HASTE_RATING_PER_HASTE_PERCENT',
+  ExpertiseRating: 'EXPERTISE_RATING_PER_EXPERTISE_PERCENT',
+  DodgeRating: 'DODGE_RATING_PER_DODGE_PERCENT',
+  ParryRating: 'PARRY_RATING_PER_PARRY_PERCENT',
+  BlockRating: 'BLOCK_RATING_PER_BLOCK_PERCENT',
+};
+
+async function syncItemEffects() {
+  console.log('Fetching WoWSims Forever item database & mechanics for language-independent effects...');
+  const [mechText, db] = await Promise.all([
+    fetch(`${WOWSIMS_RAW}/ui/sim/constants/mechanics.ts`, { headers: UA }).then(r => r.text()),
+    fetch(WOWSIMS_DB_URL, { headers: UA }).then(r => {
+      if (!r.ok) throw new Error(`Failed to fetch db.json: HTTP ${r.status}`);
+      return r.json();
+    }),
+  ]);
+  const mech = parseMechanicsConstants(mechText);
+
+  const itemsOut = [];
+  for (const item of db.items || []) {
+    if (!item || !item.id || !Array.isArray(item.itemEffects) || item.itemEffects.length === 0) continue;
+    const parsedEffects = [];
+
+    for (const eff of item.itemEffects) {
+      const rawStats = eff.scalingOptions && eff.scalingOptions['0'] && eff.scalingOptions['0'].stats;
+      if (!rawStats || Object.keys(rawStats).length === 0) continue;
+
+      const mappedStats = {};
+      for (const [idStr, val] of Object.entries(rawStats)) {
+        const key = DB_STAT_ID_MAP[Number(idStr)];
+        if (!key || typeof val !== 'number' || val === 0) continue;
+        let scaled = val;
+        const divKey = DB_RATING_DIVISORS[key];
+        if (divKey && mech[divKey] && mech[divKey] > 0) {
+          scaled = val / mech[divKey];
+        }
+        mappedStats[key] = Number(((mappedStats[key] || 0) + scaled).toFixed(2));
+      }
+      if (Object.keys(mappedStats).length === 0) continue;
+
+      const durMs = eff.effectDurationMs;
+      if (durMs != null && durMs < 0) continue;
+      const durS = durMs && durMs > 0 ? Number((durMs / 1000).toFixed(1)) : 15;
+
+      if (eff.onUse) {
+        const cdS = eff.onUse.cooldownMs && eff.onUse.cooldownMs > 0
+          ? Number((eff.onUse.cooldownMs / 1000).toFixed(1))
+          : 120;
+        const entry = {
+          kind: 'use_stat',
+          duration: durS,
+          cooldown: cdS,
+          stats: mappedStats,
+        };
+        if (eff.stackingAura && eff.stackingAura.maxCumulativeStacks > 1) {
+          entry.stacks = eff.stackingAura.maxCumulativeStacks;
+        }
+        parsedEffects.push(entry);
+      } else if (eff.proc || item.procRate) {
+        const entry = {
+          kind: 'proc_stat',
+          duration: durS,
+          stats: mappedStats,
+        };
+        if (eff.proc && eff.proc.ppm > 0) {
+          entry.ppm = Number(eff.proc.ppm.toFixed(2));
+        } else if (eff.proc && eff.proc.procChance > 0) {
+          entry.procChance = Number(eff.proc.procChance.toFixed(4));
+        } else if (item.procRate && item.procRate.kind === 1 && item.procRate.rate > 0) {
+          entry.ppm = Number(item.procRate.rate.toFixed(2));
+        } else if (item.procRate && item.procRate.kind === 2 && item.procRate.rate > 0) {
+          entry.procChance = Number((item.procRate.rate / 100).toFixed(4));
+        }
+        if (eff.stackingAura && eff.stackingAura.maxCumulativeStacks > 1) {
+          entry.stacks = eff.stackingAura.maxCumulativeStacks;
+        }
+        parsedEffects.push(entry);
+      }
+    }
+
+    if (parsedEffects.length > 0) {
+      itemsOut.push({ id: item.id, name: item.name || ('Item ' + item.id), effects: parsedEffects });
+    }
+  }
+
+  itemsOut.sort((a, b) => a.id - b.id);
+
+  const lines = [
+    '-- GENERATED by tools/sync_forever.js (WoWSims Forever db.json)',
+    `-- Updated: ${new Date().toISOString()}`,
+    '-- Language-independent pre-parsed Use/Proc stat effects keyed by itemID',
+    '-- so non-English clients score Forever trinkets and proc items identically.',
+    'local _, OG = ...',
+    '',
+    'OG.Data = OG.Data or {}',
+    'OG.Data.ItemEffects = {',
+  ];
+
+  for (const it of itemsOut) {
+    const effLua = it.effects.map(e => formatLuaTable(e)).join(', ');
+    lines.push(`    [${it.id}] = { ${effLua} }, -- ${it.name}`);
+  }
+  lines.push('}');
+
+  if (!DRY_RUN) {
+    fs.writeFileSync(EFFECTS_OUT, lines.join('\n') + '\n', 'utf8');
+  }
+  console.log(`[ItemEffects] Generated ${itemsOut.length} items -> ${DRY_RUN ? '(dry-run)' : EFFECTS_OUT}`);
+}
+
 async function main() {
+  if (EFFECTS_ONLY) {
+    await syncItemEffects();
+    return;
+  }
   if (!OVERRIDES_ONLY) await syncWeights();
-  if (!WEIGHTS_ONLY) await syncOverrides();
+  if (!WEIGHTS_ONLY) {
+    await syncOverrides();
+    await syncItemEffects();
+  }
 }
 
 main().catch(err => {
