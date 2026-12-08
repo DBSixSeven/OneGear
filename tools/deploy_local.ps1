@@ -1,6 +1,6 @@
 param(
     [string]$Target = $env:ONEGEAR_ADDON_DIR,
-    [ValidateSet("all", "forever", "retail", "classic_era", "tbc", "mop")]
+    [ValidateSet("all", "forever", "retail")]
     [string]$Flavor = "all"
 )
 
@@ -11,12 +11,8 @@ if ($Target) {
     $Targets += $Target
 } else {
     $Candidates = @(
-        @{ Name = "forever";     Path = "E:\Games\World of Warcraft\_forever_\Interface\AddOns\OneGear";     Root = "E:\Games\World of Warcraft\_forever_" },
-        @{ Name = "retail";      Path = "E:\Games\World of Warcraft\_retail_\Interface\AddOns\OneGear";      Root = "E:\Games\World of Warcraft\_retail_" },
-        @{ Name = "classic_era"; Path = "E:\Games\World of Warcraft\_classic_era_\Interface\AddOns\OneGear"; Root = "E:\Games\World of Warcraft\_classic_era_" },
-        @{ Name = "tbc";         Path = "E:\Games\World of Warcraft\_anniversary_\Interface\AddOns\OneGear"; Root = "E:\Games\World of Warcraft\_anniversary_" },
-        @{ Name = "tbc";         Path = "E:\Games\World of Warcraft\_classic_tbc_\Interface\AddOns\OneGear"; Root = "E:\Games\World of Warcraft\_classic_tbc_" },
-        @{ Name = "mop";         Path = "E:\Games\World of Warcraft\_classic_\Interface\AddOns\OneGear";     Root = "E:\Games\World of Warcraft\_classic_" }
+        @{ Name = "forever"; Path = "E:\Games\World of Warcraft\_forever_\Interface\AddOns\OneGear"; Root = "E:\Games\World of Warcraft\_forever_" },
+        @{ Name = "retail";  Path = "E:\Games\World of Warcraft\_retail_\Interface\AddOns\OneGear";  Root = "E:\Games\World of Warcraft\_retail_" }
     )
     foreach ($c in $Candidates) {
         if (($Flavor -eq "all" -or $Flavor -eq $c.Name) -and (Test-Path $c.Root)) {

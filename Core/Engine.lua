@@ -83,42 +83,19 @@ function Engine.GetConfig()
     return Engine.DEFAULT_SETTINGS
 end
 
-local function buildLevelBands()
-    if Compat.IS_RETAIL then
-        return {
-            { key = "lvl_1_19",  minLvl = 1,  maxLvl = 29, label = "Lvl 1-29",  shortLabel = "1-29" },
-            { key = "lvl_20_39", minLvl = 30, maxLvl = 59, label = "Lvl 30-59", shortLabel = "30-59" },
-            { key = "lvl_40_49", minLvl = 60, maxLvl = 69, label = "Lvl 60-69", shortLabel = "60-69" },
-            { key = "lvl_50_59", minLvl = 70, maxLvl = 99, label = "Lvl 70+",   shortLabel = "70+" },
-            { key = "max",       minLvl = Compat.MAX_LEVEL, maxLvl = 200, label = "Level " .. tostring(Compat.MAX_LEVEL), shortLabel = tostring(Compat.MAX_LEVEL) },
-        }
-    elseif Compat.IS_MOP then
-        return {
-            { key = "lvl_1_19",  minLvl = 1,  maxLvl = 39, label = "Lvl 1-39",  shortLabel = "1-39" },
-            { key = "lvl_20_39", minLvl = 40, maxLvl = 59, label = "Lvl 40-59", shortLabel = "40-59" },
-            { key = "lvl_40_49", minLvl = 60, maxLvl = 79, label = "Lvl 60-79", shortLabel = "60-79" },
-            { key = "lvl_50_59", minLvl = 80, maxLvl = 89, label = "Lvl 80-89", shortLabel = "80-89" },
-            { key = "max",       minLvl = 90, maxLvl = 99, label = "Level 90",  shortLabel = "90" },
-        }
-    elseif Compat.IS_TBC then
-        return {
-            { key = "lvl_1_19",  minLvl = 1,  maxLvl = 19, label = "Lvl 1-19",  shortLabel = "1-19" },
-            { key = "lvl_20_39", minLvl = 20, maxLvl = 39, label = "Lvl 20-39", shortLabel = "20-39" },
-            { key = "lvl_40_49", minLvl = 40, maxLvl = 57, label = "Lvl 40-57", shortLabel = "40-57" },
-            { key = "lvl_50_59", minLvl = 58, maxLvl = 69, label = "Lvl 58-69", shortLabel = "58-69" },
-            { key = "max",       minLvl = 70, maxLvl = 99, label = "Level 70",  shortLabel = "70" },
-        }
-    end
-    return {
-        { key = "lvl_1_19",  minLvl = 1,  maxLvl = 19, label = "Lvl 1-19",  shortLabel = "1-19" },
-        { key = "lvl_20_39", minLvl = 20, maxLvl = 39, label = "Lvl 20-39", shortLabel = "20-39" },
-        { key = "lvl_40_49", minLvl = 40, maxLvl = 49, label = "Lvl 40-49", shortLabel = "40-49" },
-        { key = "lvl_50_59", minLvl = 50, maxLvl = 59, label = "Lvl 50-59", shortLabel = "50-59" },
-        { key = "max",       minLvl = 60, maxLvl = 99, label = "Level 60",  shortLabel = "60" },
-    }
-end
-
-Engine.LEVEL_BANDS = buildLevelBands()
+Engine.LEVEL_BANDS = Compat.IS_RETAIL and {
+    { key = "lvl_1_19",  minLvl = 1,  maxLvl = 29, label = "Lvl 1-29",  shortLabel = "1-29" },
+    { key = "lvl_20_39", minLvl = 30, maxLvl = 59, label = "Lvl 30-59", shortLabel = "30-59" },
+    { key = "lvl_40_49", minLvl = 60, maxLvl = 69, label = "Lvl 60-69", shortLabel = "60-69" },
+    { key = "lvl_50_59", minLvl = 70, maxLvl = 99, label = "Lvl 70+",   shortLabel = "70+" },
+    { key = "max",       minLvl = Compat.MAX_LEVEL, maxLvl = 200, label = "Level " .. tostring(Compat.MAX_LEVEL), shortLabel = tostring(Compat.MAX_LEVEL) },
+} or {
+    { key = "lvl_1_19",  minLvl = 1,  maxLvl = 19, label = "Lvl 1-19",  shortLabel = "1-19" },
+    { key = "lvl_20_39", minLvl = 20, maxLvl = 39, label = "Lvl 20-39", shortLabel = "20-39" },
+    { key = "lvl_40_49", minLvl = 40, maxLvl = 49, label = "Lvl 40-49", shortLabel = "40-49" },
+    { key = "lvl_50_59", minLvl = 50, maxLvl = 59, label = "Lvl 50-59", shortLabel = "50-59" },
+    { key = "max",       minLvl = 60, maxLvl = 99, label = "Level 60",  shortLabel = "60" },
+}
 
 local BAND_BY_KEY = {}
 for _, b in ipairs(Engine.LEVEL_BANDS) do
@@ -133,16 +110,6 @@ function Engine.GetBand(level)
         if lvl >= 60 then return "lvl_40_49" end
         if lvl >= 30 then return "lvl_20_39" end
         return "lvl_1_19"
-    elseif Compat.IS_MOP then
-        if lvl >= 80 then return "lvl_50_59" end
-        if lvl >= 60 then return "lvl_40_49" end
-        if lvl >= 40 then return "lvl_20_39" end
-        return "lvl_1_19"
-    elseif Compat.IS_TBC then
-        if lvl >= 58 then return "lvl_50_59" end
-        if lvl >= 40 then return "lvl_40_49" end
-        if lvl >= 20 then return "lvl_20_39" end
-        return "lvl_1_19"
     end
     if lvl >= 50 then return "lvl_50_59" end
     if lvl >= 40 then return "lvl_40_49" end
@@ -153,7 +120,7 @@ end
 function Engine.GetBandLabel(bandKey)
     local key = bandKey or Engine.GetBand()
     local b = BAND_BY_KEY[key]
-    if key == "max" and Compat.MAX_LEVEL ~= 60 then
+    if Compat.IS_RETAIL and key == "max" then
         local L = OG.L
         return string.format((L and L["Level %d"]) or "Level %d", Compat.MAX_LEVEL)
     end
@@ -258,16 +225,6 @@ local function resolveSpecWeightsForBand(spec, band)
         out.Spirit = c.soloSpiritFloor
     end
 
-    if Compat.IS_HARDCORE then
-        out.Stamina = round4((out.Stamina or 0.5) * 1.45)
-        out.Armor   = round4((out.Armor or 0.01) * 1.35)
-        out.Health  = round4((out.Health or 0.04) * 1.45)
-        out.Hp5     = round4((out.Hp5 or 0.08) * 1.40)
-        if out.AllResist then
-            out.AllResist = round4(out.AllResist * 1.35)
-        end
-    end
-
     derivedBandCache[cacheKey] = out
     return out
 end
@@ -365,7 +322,7 @@ function Engine.GetVisibleScales()
 end
 
 function Engine.SyncToActiveSpec()
-    if not Compat.HAS_MODERN_SPECS then return false end
+    if not Compat.IS_RETAIL then return false end
     local charDB = _G.OneGearCharDB
     if not (charDB and charDB.visibleScales) then return false end
     local cfg = Engine.GetConfig()

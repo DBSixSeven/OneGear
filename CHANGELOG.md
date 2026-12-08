@@ -1,5 +1,8 @@
 # OneGear Changelog
 
+## 1.1.1
+- **Streamlined Focus (WoW Forever & Retail Midnight Only):** Removed Classic Era, Classic Hardcore, Season of Discovery, Burning Crusade Anniversary, and Mists of Pandaria Classic weight tables and flavor branches (`## Interface: 120107, 120105, 16001`) to keep OneGear lean and focused on **WoW Forever** and **Retail (Midnight)**.
+
 ## 1.1.0
 - **Multi-Flavor Support:** OneGear now runs natively across **Retail (Midnight)**, **WoW Forever**, **Classic Era**, **Classic Hardcore**, **Classic Season of Discovery**, **Burning Crusade Anniversary**, and **Mists of Pandaria Classic** from one unified package.
 - **Retail (Midnight) & MoP Classic Support:** Added weights across all 13 Retail classes (40 specs incl. Demon Hunter Devourer & Evoker) and 11 MoP classes (34 specs incl. Death Knight & Monk), Mastery/Versatility/Leech/Avoidance/Speed/Socket parsing, Raidbots/Pawn import aliases, automatic active-spec tracking, Retail armor-tier checks, and Fury Titan's Grip 2H dual-wielding.

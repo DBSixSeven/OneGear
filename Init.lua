@@ -63,7 +63,7 @@ f:SetScript("OnEvent", function(_, event, arg1)
             local defaultSpec = Compat.DetectDefaultSpecKey(classFile)
             local defKey = classFile .. ":" .. defaultSpec
             _G.OneGearCharDB.visibleScales[defKey] = true
-        elseif Compat.HAS_MODERN_SPECS and Engine.SyncToActiveSpec then
+        elseif Compat.IS_RETAIL and Engine.SyncToActiveSpec then
             Engine.SyncToActiveSpec()
         end
 
@@ -92,7 +92,7 @@ f:SetScript("OnEvent", function(_, event, arg1)
             OG.VERSION, Compat.FLAVOR, activeName))
     elseif event == "PLAYER_SPECIALIZATION_CHANGED" then
         if arg1 == nil or arg1 == "player" then
-            if Compat.HAS_MODERN_SPECS and Engine.SyncToActiveSpec then
+            if Compat.IS_RETAIL and Engine.SyncToActiveSpec then
                 Engine.SyncToActiveSpec()
             end
             Engine.InvalidateCache()

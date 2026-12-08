@@ -1,7 +1,7 @@
 local ADDON_NAME, OG = ...
 
 OG.ADDON_NAME = ADDON_NAME
-OG.VERSION = "1.1.0"
+OG.VERSION = "1.1.1"
 
 local Compat = {}
 OG.Compat = Compat
@@ -17,36 +17,11 @@ Compat.IS_FOREVER = (WOW_PROJECT_CAMELOT ~= nil and WOW_PROJECT_ID == WOW_PROJEC
     or (buildNumber >= 16000 and buildNumber < 20000)
 Compat.IS_RETAIL = (WOW_PROJECT_MAINLINE ~= nil and WOW_PROJECT_ID == WOW_PROJECT_MAINLINE)
     or (buildNumber >= 100000)
-Compat.IS_MOP = (not Compat.IS_FOREVER and not Compat.IS_RETAIL)
-    and ((WOW_PROJECT_MISTS_CLASSIC ~= nil and WOW_PROJECT_ID == WOW_PROJECT_MISTS_CLASSIC)
-        or (buildNumber >= 50000 and buildNumber < 60000))
-Compat.IS_TBC = (not Compat.IS_FOREVER and not Compat.IS_RETAIL and not Compat.IS_MOP)
-    and ((WOW_PROJECT_BURNING_CRUSADE_CLASSIC ~= nil and WOW_PROJECT_ID == WOW_PROJECT_BURNING_CRUSADE_CLASSIC)
-        or (buildNumber >= 20000 and buildNumber < 30000))
-Compat.IS_CLASSIC_ERA = (not Compat.IS_FOREVER and not Compat.IS_RETAIL and not Compat.IS_MOP and not Compat.IS_TBC)
-
-Compat.SEASON_ID = (C_Seasons and C_Seasons.GetActiveSeason and C_Seasons.GetActiveSeason()) or 0
-local sodEnum = Enum and Enum.SeasonID and Enum.SeasonID.SeasonOfDiscovery
-Compat.IS_SOD = Compat.IS_CLASSIC_ERA and ((sodEnum ~= nil and Compat.SEASON_ID == sodEnum) or Compat.SEASON_ID == 2)
-Compat.IS_HARDCORE = (C_GameRules and C_GameRules.IsHardcoreActive and C_GameRules.IsHardcoreActive() == true) or false
-
-Compat.HAS_MODERN_SPECS = Compat.IS_RETAIL or Compat.IS_MOP
-Compat.HAS_RANGED_SLOT = Compat.IS_FOREVER or Compat.IS_CLASSIC_ERA or Compat.IS_TBC
-Compat.USES_COMBAT_RATINGS = Compat.IS_TBC or Compat.IS_MOP or Compat.IS_RETAIL
-
-Compat.FLAVOR = Compat.IS_FOREVER and "forever"
-    or (Compat.IS_RETAIL and "retail"
-    or (Compat.IS_MOP and "mop"
-    or (Compat.IS_TBC and (Compat.IS_HARDCORE and "tbc_hardcore" or "tbc")
-    or (Compat.IS_SOD and "sod"
-    or (Compat.IS_HARDCORE and "classic_hardcore" or "classic_era")))))
-
-Compat.MAX_LEVEL = (Compat.IS_FOREVER or Compat.IS_CLASSIC_ERA) and 60
-    or (Compat.IS_TBC and 70)
-    or (Compat.IS_MOP and 90)
+Compat.FLAVOR = Compat.IS_FOREVER and "forever" or (Compat.IS_RETAIL and "retail" or "classic")
+Compat.MAX_LEVEL = Compat.IS_FOREVER and 60
     or (GetMaxLevelForPlayerExpansion and GetMaxLevelForPlayerExpansion())
     or (GetMaxPlayerLevel and GetMaxPlayerLevel())
-    or 90
+    or (Compat.IS_RETAIL and 90 or 60)
 Compat.LOCALE = (GetLocale and GetLocale()) or "enUS"
 Compat.IS_ENGLISH = (Compat.LOCALE == "enUS" or Compat.LOCALE == "enGB")
 
@@ -204,7 +179,7 @@ local TALENT_TAB_TO_SPEC = {
     MAGE        = { "arcane", "fire", "frost" },
     WARLOCK     = { "affliction", "demonology", "destruction" },
     MONK        = { "brewmaster", "mistweaver", "windwalker" },
-    DRUID       = Compat.HAS_MODERN_SPECS and { "balance", "feral", "guardian", "restoration" } or { "balance", "feral", "restoration" },
+    DRUID       = Compat.IS_RETAIL and { "balance", "feral", "guardian", "restoration" } or { "balance", "feral", "restoration" },
     DEMONHUNTER = { "havoc", "vengeance", "devourer" },
     EVOKER      = { "devastation", "preservation", "augmentation" },
 }
@@ -213,7 +188,7 @@ local RETAIL_SPEC_ID_TO_KEY = {
     [71]   = "arms",          [72]   = "fury",          [73]   = "protection",
     [65]   = "holy",          [66]   = "protection",    [70]   = "retribution",
     [253]  = "beast_mastery", [254]  = "marksmanship",  [255]  = "survival",
-    [259]  = "assassination", [260]  = Compat.IS_RETAIL and "outlaw" or "combat", [261]  = "subtlety",
+    [259]  = "assassination", [260]  = "outlaw",        [261]  = "subtlety",
     [256]  = "discipline",    [257]  = "holy",          [258]  = "shadow",
     [250]  = "blood",         [251]  = "frost",         [252]  = "unholy",
     [262]  = "elemental",     [263]  = "enhancement",   [264]  = "restoration",
@@ -346,7 +321,7 @@ local USABLE_WEAPONS = {
     WARRIOR     = { [0]=1,[1]=1,[2]=1,[3]=1,[4]=1,[5]=1,[6]=1,[7]=1,[8]=1,[10]=1,[13]=1,[14]=1,[15]=1,[16]=1,[18]=1 },
     PALADIN     = { [0]=1,[1]=1,[4]=1,[5]=1,[6]=1,[7]=1,[8]=1,[14]=1 },
     HUNTER      = { [0]=1,[1]=1,[2]=1,[3]=1,[6]=1,[7]=1,[8]=1,[10]=1,[13]=1,[14]=1,[15]=1,[16]=1,[18]=1 },
-    ROGUE       = { [0]=(Compat.IS_RETAIL or Compat.IS_MOP) and 1 or nil,[2]=1,[3]=1,[4]=1,[7]=1,[13]=1,[14]=1,[15]=1,[16]=1,[18]=1 },
+    ROGUE       = { [0]=Compat.IS_RETAIL and 1 or nil,[2]=1,[3]=1,[4]=1,[7]=1,[13]=1,[14]=1,[15]=1,[16]=1,[18]=1 },
     PRIEST      = { [4]=1,[10]=1,[14]=1,[15]=1,[19]=1 },
     DEATHKNIGHT = { [0]=1,[1]=1,[4]=1,[5]=1,[6]=1,[7]=1,[8]=1,[14]=1 },
     SHAMAN      = { [0]=1,[1]=1,[4]=1,[5]=1,[10]=1,[13]=1,[14]=1,[15]=1 },
@@ -392,7 +367,7 @@ function Compat.CanClassUseItem(classFile, level, classID, subClassID, equipLoc)
         or equipLoc == "INVTYPE_AMMO" then
         return false, "Non-combat slot"
     end
-    if not Compat.HAS_RANGED_SLOT and equipLoc == "INVTYPE_RELIC" then
+    if Compat.IS_RETAIL and equipLoc == "INVTYPE_RELIC" then
         return false, "Non-combat slot"
     end
     if classID ~= CLASS_ITEM_ARMOR and classID ~= CLASS_ITEM_WEAPON then
@@ -411,7 +386,7 @@ function Compat.CanClassUseItem(classFile, level, classID, subClassID, equipLoc)
             return false, "Shield"
         end
         if RELIC_CLASS[subClassID] then
-            if not Compat.HAS_RANGED_SLOT then
+            if Compat.IS_RETAIL then
                 return false, "Non-combat slot"
             end
             if RELIC_CLASS[subClassID] == classFile then
@@ -427,16 +402,6 @@ function Compat.CanClassUseItem(classFile, level, classID, subClassID, equipLoc)
             end
             if Compat.IS_RETAIL then
                 if subClassID < maxTier then
-                    return false, "Wrong Armor"
-                end
-            elseif Compat.IS_MOP then
-                if (level or 1) < 40 then
-                    if subClassID == ARMOR_PLATE then
-                        return false, "Level 40+ Plate"
-                    elseif subClassID == ARMOR_MAIL and (classFile == "HUNTER" or classFile == "SHAMAN") then
-                        return false, "Level 40+ Mail"
-                    end
-                elseif (level or 1) >= 50 and subClassID < maxTier then
                     return false, "Wrong Armor"
                 end
             elseif (level or 1) < 40 then
@@ -463,7 +428,7 @@ function Compat.CanClassUseItem(classFile, level, classID, subClassID, equipLoc)
 end
 
 function Compat.CanClassDualWield(classFile, specKey)
-    if Compat.HAS_MODERN_SPECS then
+    if Compat.IS_RETAIL then
         if classFile == "ROGUE" or classFile == "DEMONHUNTER" then
             return true
         end
@@ -495,7 +460,7 @@ function Compat.CanClassDualWield(classFile, specKey)
 end
 
 function Compat.CanDualWield2H(classFile, specKey)
-    return Compat.HAS_MODERN_SPECS and classFile == "WARRIOR" and specKey == "fury"
+    return Compat.IS_RETAIL and classFile == "WARRIOR" and specKey == "fury"
 end
 
 local SINGLE_SLOTS = {
@@ -519,7 +484,7 @@ local SINGLE_SLOTS = {
 -- Returns slots array and comparison mode: "single", "pair", "2h", "2h_dw", "1h_dw", "offhand"
 function Compat.GetCompareSlots(equipLoc, classFile, specKey, subClassID)
     if not equipLoc or equipLoc == "" then return nil, nil end
-    if not Compat.HAS_RANGED_SLOT then
+    if Compat.IS_RETAIL then
         if equipLoc == "INVTYPE_RELIC" or equipLoc == "INVTYPE_THROWN" then
             return nil, nil
         elseif equipLoc == "INVTYPE_RANGED" then

@@ -203,45 +203,21 @@ local STAT_GROUPS = {
             { "RangedDps", "Ranged DPS" },    { "ArmorPenetration", "Armor Pen" },
         },
     },
-    (function()
-        if Compat.IS_RETAIL then
-            return {
-                title = "Secondary & Tertiary Stats",
-                stats = {
-                    { "CritRating", "Crit" },          { "HasteRating", "Haste" },
-                    { "MasteryRating", "Mastery" },    { "Versatility", "Versatility" },
-                    { "Leech", "Leech" },              { "Avoidance", "Avoidance" },
-                    { "Speed", "Speed" },              { "Socket", "Socket" },
-                },
-            }
-        elseif Compat.IS_MOP then
-            return {
-                title = "Ratings & Secondary Stats",
-                stats = {
-                    { "CritRating", "Crit" },          { "HitRating", "Hit" },
-                    { "HasteRating", "Haste" },        { "ExpertiseRating", "Expertise" },
-                    { "MasteryRating", "Mastery" },    { "Socket", "Socket" },
-                    { "Resilience", "Resilience" },    { "PvpPower", "PvP Power" },
-                },
-            }
-        elseif Compat.IS_TBC then
-            return {
-                title = "Combat Ratings & Sockets",
-                stats = {
-                    { "CritRating", "Crit" },          { "HitRating", "Hit" },
-                    { "HasteRating", "Haste" },        { "ExpertiseRating", "Expertise" },
-                    { "Socket", "Socket" },            { "Resilience", "Resilience" },
-                },
-            }
-        end
-        return {
-            title = "Ratings (per 1%)",
-            stats = {
-                { "CritRating", "Crit %" },       { "HitRating", "Hit %" },
-                { "HasteRating", "Haste %" },     { "ExpertiseRating", "Expertise %" },
-            },
-        }
-    end)(),
+    Compat.IS_RETAIL and {
+        title = "Secondary & Tertiary Stats",
+        stats = {
+            { "CritRating", "Crit" },          { "HasteRating", "Haste" },
+            { "MasteryRating", "Mastery" },    { "Versatility", "Versatility" },
+            { "Leech", "Leech" },              { "Avoidance", "Avoidance" },
+            { "Speed", "Speed" },              { "Socket", "Socket" },
+        },
+    } or {
+        title = "Ratings (per 1% on Forever)",
+        stats = {
+            { "CritRating", "Crit %" },       { "HitRating", "Hit %" },
+            { "HasteRating", "Haste %" },     { "ExpertiseRating", "Expertise %" },
+        },
+    },
     {
         title = "Spell & Healing",
         stats = {

@@ -5,8 +5,8 @@
 <h1 align="center">OneGear</h1>
 
 <p align="center">
-  <strong>Standalone Multi-Version Gear Advisor for World of Warcraft</strong><br/>
-  <em>Supports <strong>Retail (Midnight)</strong>, <strong>WoW Forever</strong>, <strong>Classic Era</strong>, <strong>Classic Hardcore</strong>, <strong>Season of Discovery</strong>, <strong>Burning Crusade Anniversary</strong>, and <strong>Mists of Pandaria Classic</strong>.</em>
+  <strong>Standalone Gear Advisor for World of Warcraft: Forever & Retail (Midnight)</strong><br/>
+  <em>Know every upgrade at a glance — base stats, trinket procs, absorb shields, on-use cooldowns, and set bonuses scored automatically from level 1 to max level.</em>
 </p>
 
 ---
@@ -15,7 +15,7 @@
 
 Linear stat-weight addons only see raw Strength, Intellect, or Agility — leaving you guessing on **trinkets**, **weapon procs**, **on-use cooldowns**, and **set bonuses**.
 
-**OneGear** reads item tooltips live in-game, pairs simulation-derived / expansion-tuned stat weights with a smart proc & on-use heuristic engine, and gives you a single clean upgrade percentage everywhere you look for gear — with zero external addon dependencies.
+**OneGear** reads item tooltips live in-game, pairs **WoWSims Forever** simulation-derived weights and **Retail** baseline weights with a smart proc & on-use heuristic engine, and gives you a single clean upgrade percentage everywhere you look for gear — with zero external addon dependencies.
 
 ---
 
@@ -24,21 +24,17 @@ Linear stat-weight addons only see raw Strength, Intellect, or Agility — leavi
 ### Instant Tooltip Verdicts
 - **Clean by Default:** Hover over any item to see only what matters — your active spec scale, a crisp green arrow, and the exact percentage upgrade (for example, `+6.4% upgrade`).
 - **Full Math on Shift:** Hold **Shift** anytime to inspect the exact **Total Score**, **Base**, **Effect**, and **Set** breakdown, the equipped baseline comparison, the active level bracket, and every proc or cooldown calculation line by line.
-- **Automatic Spec Tracking & Multi-Spec Compare:** Automatically follows your active specialization on **Retail** and **Mists of Pandaria Classic**, or lets you enable multiple specs (such as Tank + DPS, or Retribution + Holy) simultaneously.
+- **Automatic Spec Tracking & Multi-Spec Compare:** Automatically follows your active specialization on **Retail**, or lets you enable multiple specs (such as Tank + DPS, or Retribution + Holy) simultaneously on **Forever**.
 
 ### Beyond Raw Stat Weights: Procs, Trinkets, Relics & Set Bonuses
 - **Live Effect Scoring:** Evaluates `Use:` stat buffs, direct damage/healing/mana cooldowns, absorb shields, `Chance on hit:` / `Equip:` procs, extra-attack swings, reactive damage, and **Relic / spell-specific bonuses** (Druid Idols, Paladin Librams, Shaman Totems, cost reductions, ability damage/healing/crit/AP, and duration) directly from tooltip text.
 - **Set Bonus Awareness:** Automatically adds the value of activating a new set bonus and subtracts the penalty if equipping an item would break a set bonus you are already wearing.
-- **Curated Overrides + Patch Safety:** Includes verified tuning for iconic **WoW Forever**, **Classic Era**, and **TBC Anniversary** trinkets and proc weapons (such as *Hand of Justice*, *Briarwood Reed*, *Neltharion's Tear*, *Dragonspine Trophy*, *The Skull of Gul'dan*, and *Zandalarian Hero Charm*). If a future patch changes an item's tooltip wording, OneGear detects the change automatically and falls back to live heuristic math (`[Est*]`) instead of trusting stale numbers.
+- **Curated Forever Overrides + Patch Safety:** Includes Forever-verified tuning for iconic Classic & Forever trinkets and proc weapons (such as *Hand of Justice*, *Briarwood Reed*, *Blackhand's Breadth*, *Diamond Flask*, *Mind Quickening Gem*, and Naxxramas trinkets). If a future patch changes an item's tooltip wording, OneGear detects the change automatically and falls back to live heuristic math (`[Est*]`) instead of trusting stale numbers.
 
-### Multi-Flavor Smart Leveling
-OneGear adapts automatically to your game client, ruleset, and character level across **5 automatic level brackets**:
-- **WoW Forever & Classic Era (1–60):** `1–19` · `20–39` · `40–49` · `50–59` · `Level 60`
-- **Classic Hardcore:** Automatically boosts survivability stat value (*Stamina*, *Armor*, *Health*, *HP5*, *Resistances*) while leveling.
-- **Season of Discovery:** Automatically unlocks SoD rune roles (*Mage Arcane Healer*, *Rogue Tank*, *Warlock Metamorphosis Tank*, *Shaman Enhancement Tank*, *Hunter Melee Survival*).
-- **Burning Crusade Anniversary (1–70):** `1–19` · `20–39` · `40–57` · `58–69` · `Level 70` — uses authentic Combat Rating & gem socket weights.
-- **Mists of Pandaria Classic (1–90):** `1–39` · `40–59` · `60–79` · `80–89` · `Level 90` — supports Mastery, Hit/Expertise, PvP Power/Resilience, Monk & Death Knight, and Titan's Grip 2H dual-wielding.
-- **Retail / Midnight (1–90):** `1–29` · `30–59` · `60–69` · `70+` · `Max Level` — supports Mastery, Versatility, Leech, Avoidance, Speed, gem sockets, Demon Hunter *(incl. Devourer)*, Evoker, and active armor-tier rules.
+### Smart Leveling From 1 to Max Level
+OneGear adapts automatically to your game client and character level across **5 automatic level brackets**:
+- **WoW Forever (1–60):** `1–19` · `20–39` · `40–49` · `50–59` · `Level 60` — early brackets prioritize weapon/wand DPS, Stamina, Armor, and Spirit/mana sustain; mid-to-late brackets ramp Hit, Expertise, Crit, and Haste toward level-60 WoWSims Forever raiding weights.
+- **Retail / Midnight (1–90):** `1–29` · `30–59` · `60–69` · `70+` · `Max Level` — supports Mastery, Versatility, Leech, Avoidance, Speed, gem sockets, Demon Hunter *(incl. Devourer)*, Evoker, Death Knight, Monk, Fury Titan's Grip 2H dual-wielding, and Retail armor-tier checks.
 
 ### Green Upgrade Arrows Everywhere
 Never miss an upgrade while questing, looting, or clearing bags:
@@ -64,19 +60,19 @@ Never miss an upgrade while questing, looting, or clearing bags:
 
 ---
 
-## Supported Classes & Specs (All 13 Classes)
+## Supported Classes & Specs
 
 - **Warrior:** Arms · Fury · Protection
 - **Paladin:** Retribution · Protection · Holy *(+ Forever Shockadin)*
-- **Hunter:** Beast Mastery · Marksmanship · Survival *(+ SoD Melee Survival)*
-- **Rogue:** Assassination · Combat / Outlaw · Subtlety *(+ SoD Tank)*
+- **Hunter:** Beast Mastery · Marksmanship · Survival
+- **Rogue:** Assassination · Combat / Outlaw · Subtlety
 - **Priest:** Discipline · Holy · Shadow
-- **Death Knight** *(MoP & Retail)*: Blood · Frost · Unholy
-- **Shaman:** Elemental · Enhancement · Restoration *(+ Forever / SoD Enhancement Tank)*
-- **Mage:** Arcane · Fire · Frost *(+ Forever Battle Mage & SoD Arcane Healer)*
-- **Warlock:** Affliction · Demonology · Destruction *(+ SoD Metamorphosis Tank)*
-- **Monk** *(MoP & Retail)*: Brewmaster · Mistweaver · Windwalker
-- **Druid:** Balance · Feral / Feral Cat · Bear / Guardian Tank · Restoration
+- **Death Knight** *(Retail)*: Blood · Frost · Unholy
+- **Shaman:** Elemental · Enhancement · Restoration *(+ Forever Enhancement Tank)*
+- **Mage:** Frost · Fire · Arcane *(+ Forever Battle Mage)*
+- **Warlock:** Affliction · Demonology · Destruction
+- **Monk** *(Retail)*: Brewmaster · Mistweaver · Windwalker
+- **Druid:** Balance · Feral / Feral Cat · Bear *(Forever)* / Guardian *(Retail)* · Restoration
 - **Demon Hunter** *(Retail)*: Havoc · Vengeance · Devourer
 - **Evoker** *(Retail)*: Devastation · Preservation · Augmentation
 
@@ -109,25 +105,19 @@ Type **`/og`** in chat (or click the **Minimap Icon** or **OneGear** button on y
 
 ```text
 OneGear/
-├── OneGear.toc               # Multi-flavor addon manifest & SavedVariables
+├── OneGear.toc               # Addon manifest & SavedVariables (Retail + Forever)
 ├── Init.lua                  # Addon bootstrap, events & slash commands
 ├── Compat/
-│   └── Compat.lua            # Multi-flavor detection, API wrappers & class/slot rules
+│   └── Compat.lua            # Forever & Retail API wrappers and class/slot rules
 ├── Locales/
 │   ├── Locales.lua           # Locale metatable fallback (enUS/enGB)
 │   └── *.lua                 # deDE, frFR, esES/esMX, ptBR, itIT, ruRU, koKR, zhCN, zhTW
 ├── Data/
-│   ├── Weights_Retail.lua    # Retail (Midnight) 13-class weights
-│   ├── Overrides_Retail.lua  # Retail overrides container
 │   ├── Weights_Forever.lua   # WoWSims Forever & baseline weights
 │   ├── Overrides_Forever.lua # Curated Forever item overrides + fingerprints
 │   ├── ItemEffects_Forever.lua # Language-independent Forever Use/Proc effects by itemID
-│   ├── Weights_Classic.lua   # Classic Era & Season of Discovery weights
-│   ├── Overrides_Classic.lua # Curated Classic Era item overrides
-│   ├── Weights_TBC.lua       # Burning Crusade Anniversary Level 70 rating weights
-│   ├── Overrides_TBC.lua     # Curated TBC trinket overrides
-│   ├── Weights_MoP.lua       # Mists of Pandaria Classic 11-class weights
-│   └── Overrides_MoP.lua     # MoP overrides container
+│   ├── Weights_Retail.lua    # Retail (Midnight) 13-class weights
+│   └── Overrides_Retail.lua  # Retail overrides container
 ├── Core/
 │   ├── Parser.lua            # Multi-flavor & multi-locale tooltip/stat scanner
 │   ├── Heuristics.lua        # Proc, on-use, absorb, set bonus & override evaluator
@@ -147,7 +137,7 @@ OneGear/
     ├── sync_forever.js          # Zero-dependency Node.js Forever data sync script
     ├── check_item_changes.js    # Weekly buff/nerf, new-item & parser-coverage watcher
     ├── audit_parser.js          # Offline Forever item effect coverage auditor
-    └── deploy_local.ps1         # Local sync helper across installed WoW flavors
+    └── deploy_local.ps1         # Local sync helper to _forever_ and _retail_
 ```
 
 ### Syncing Forever Weights & Auditing Coverage
