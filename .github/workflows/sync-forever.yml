@@ -7,7 +7,6 @@ on:
 
 permissions:
   contents: write
-  pull-requests: write
   issues: write
 
 jobs:
@@ -15,10 +14,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
 
@@ -28,29 +27,55 @@ jobs:
       - name: Check Forever item changes, buffs/nerfs & new items
         run: node tools/check_item_changes.js --status-out /tmp/item_changes_status.json
 
+      - name: Push synced Forever data branch if changed
+        id: push_branch
+        run: |
+          if ! git diff -I '^-- Updated:' -I '"generatedAt":' --quiet -- Data/Weights_Forever.lua Data/Overrides_Forever.lua Data/ItemEffects_Forever.lua tools/forever_db_snapshot.json; then
+            git add Data/Weights_Forever.lua Data/Overrides_Forever.lua Data/ItemEffects_Forever.lua tools/forever_db_snapshot.json
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git checkout -B chore/sync-forever-data
+            git commit -m "chore(data): sync Forever weights and curated overrides"
+            git push --force origin chore/sync-forever-data
+            echo "pushed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Create or update item watch GitHub Issue
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const fs = require('fs');
             const statusPath = '/tmp/item_changes_status.json';
-            if (!fs.existsSync(statusPath)) {
-              core.info('No status file produced; skipping issue check.');
-              return;
+            const branchPushed = '${{ steps.push_branch.outputs.pushed }}' === 'true';
+            let status = {
+              hasAlert: false,
+              curatedChanged: 0,
+              effectChanged: 0,
+              statChanged: 0,
+              newItems: 0,
+              unrecognizedEffects: 0,
+              reportPath: '',
+            };
+            if (fs.existsSync(statusPath)) {
+              status = JSON.parse(fs.readFileSync(statusPath, 'utf8'));
             }
-            const status = JSON.parse(fs.readFileSync(statusPath, 'utf8'));
-            if (!status.hasAlert) {
-              core.info('No item changes or unrecognized effects detected; skipping issue.');
+            if (!status.hasAlert && !branchPushed) {
+              core.info('No item changes, unrecognized effects, or data branch updates detected; skipping issue.');
               return;
             }
 
-            const report = fs.existsSync(status.reportPath)
+            const report = (status.reportPath && fs.existsSync(status.reportPath))
               ? fs.readFileSync(status.reportPath, 'utf8')
-              : 'Item changes detected (report file missing).';
+              : 'Synced Forever data files changed.';
             const issueTitle = '[Auto] Forever Item Changes & Parser Audit';
             const labelName = 'item-watch';
             const { owner, repo } = context.repo;
             const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+            const branchNote = branchPushed
+              ? `\nSynced data files were pushed to branch \`chore/sync-forever-data\`: [Review & Open Pull Request](${context.serverUrl}/${owner}/${repo}/compare/main...chore/sync-forever-data?expand=1)`
+              : '';
 
             try {
               await github.rest.issues.createLabel({
@@ -76,8 +101,8 @@ jobs:
               i => !i.pull_request && (i.title === issueTitle || (i.labels || []).some(l => l.name === labelName))
             );
 
-            const body = `${report}\n---\n*Updated by [Sync Forever Data](${runUrl}). A matching PR may also be open if synced weights or curated overrides changed.*`;
-            const summaryLine = `Detected changes: ${status.curatedChanged} curated · ${status.effectChanged} effect/proc · ${status.statChanged} stat/DPS · ${status.newItems} new · ${status.unrecognizedEffects} unrecognized ([Workflow Run](${runUrl})).`;
+            const body = `${report}\n---\n*Updated by [Sync Forever Data](${runUrl}).*${branchNote}`;
+            const summaryLine = `Detected changes: ${status.curatedChanged} curated · ${status.effectChanged} effect/proc · ${status.statChanged} stat/DPS · ${status.newItems} new · ${status.unrecognizedEffects} unrecognized${branchPushed ? ' (branch `chore/sync-forever-data` updated)' : ''} ([Workflow Run](${runUrl})).`;
 
             if (existing) {
               await github.rest.issues.update({
@@ -104,19 +129,3 @@ jobs:
               });
               core.info(`Created issue #${created.data.number}.`);
             }
-
-      - name: Create Pull Request if data changed
-        uses: peter-evans/create-pull-request@v7
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          commit-message: 'chore(data): sync Forever weights and curated overrides'
-          title: 'chore(data): sync Forever weights and curated overrides'
-          body: |
-            Automated sync of `Data/Weights_Forever.lua`, `Data/Overrides_Forever.lua`, and `tools/forever_db_snapshot.json` from `wowsims/forever` and `azeroth.wiki`.
-          branch: chore/sync-forever-data
-          delete-branch: true
-          add-paths: |
-            Data/Weights_Forever.lua
-            Data/Overrides_Forever.lua
-            Data/ItemEffects_Forever.lua
-            tools/forever_db_snapshot.json
