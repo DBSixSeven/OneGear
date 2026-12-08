@@ -3,6 +3,7 @@
 -- Rating stats (CritRating, HitRating, HasteRating, ExpertiseRating, DodgeRating, ParryRating, BlockRating)
 -- are converted to Forever per-1% units using WoWSims Mechanics constants.
 local _, OG = ...
+if not (OG.Compat and OG.Compat.IS_FOREVER) then return end
 
 OG.Data = OG.Data or {}
 OG.Data.Weights = {

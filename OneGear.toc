@@ -1,4 +1,4 @@
-## Interface: 16001
+## Interface: 120107, 120105, 50504, 50503, 20506, 20505, 11509, 11508, 16001
 ## Title: OneGear
 ## Notes: Standalone gear evaluator with stat weights, proc & on-use heuristics, set bonuses, upgrade arrows, and curated overrides.
 ## Notes-deDE: Eigenständiger Ausrüstungsberater mit Attributgewichten, Proc-/Benutzungs-Heuristiken, Setboni und Upgrade-Pfeilen.
@@ -12,7 +12,7 @@
 ## Notes-zhCN: 独立装备评估插件，支持属性权重、触发与主动饰品评估、套装效果加成及升级箭头提示。
 ## Notes-zhTW: 獨立裝備評估插件，支援屬性權重、觸發與主動飾品評估、套裝效果加成及升級箭頭提示。
 ## Author: OneGear
-## Version: 1.0.5
+## Version: 1.1.0
 ## X-Website: https://github.com/DBSixSeven/OneGear
 ## X-License: GPLv3
 ## X-Curse-Project-ID: 1850675
@@ -37,6 +37,14 @@ Locales\zhTW.lua
 Data\Weights_Forever.lua
 Data\Overrides_Forever.lua
 Data\ItemEffects_Forever.lua
+Data\Weights_Retail.lua
+Data\Overrides_Retail.lua
+Data\Weights_Classic.lua
+Data\Overrides_Classic.lua
+Data\Weights_TBC.lua
+Data\Overrides_TBC.lua
+Data\Weights_MoP.lua
+Data\Overrides_MoP.lua
 Core\Parser.lua
 Core\Heuristics.lua
 Core\Engine.lua
@@ -46,5 +54,6 @@ Core\VersionCheck.lua
 UI\Theme.lua
 UI\Options.lua
 UI\CharacterButton.lua
+UI\MinimapButton.lua
 UI\BlizzardSettings.lua
 Init.lua

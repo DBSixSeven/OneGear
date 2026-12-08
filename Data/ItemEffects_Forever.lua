@@ -3,6 +3,7 @@
 -- Language-independent pre-parsed Use/Proc stat effects keyed by itemID
 -- so non-English clients score Forever trinkets and proc items identically.
 local _, OG = ...
+if not (OG.Compat and OG.Compat.IS_FOREVER) then return end
 
 OG.Data = OG.Data or {}
 OG.Data.ItemEffects = {

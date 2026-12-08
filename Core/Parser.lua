@@ -120,6 +120,22 @@ local STAT_NAME_MAP = {
     ["shadow spell damage"]   = "ShadowSpellDamage",
     ["nature spell damage"]   = "NatureSpellDamage",
     ["holy spell damage"]     = "HolySpellDamage",
+    ["mastery"]               = "MasteryRating",
+    ["mastery rating"]        = "MasteryRating",
+    ["versatility"]           = "Versatility",
+    ["leech"]                 = "Leech",
+    ["avoidance"]             = "Avoidance",
+    ["speed"]                 = "Speed",
+    ["movement speed"]        = "Speed",
+    ["resilience"]            = "Resilience",
+    ["resilience rating"]     = "Resilience",
+    ["pvp resilience"]        = "Resilience",
+    ["pvp power"]             = "PvpPower",
+    ["spell crit rating"]     = "CritRating",
+    ["spell critical strike rating"] = "CritRating",
+    ["spell hit rating"]      = "HitRating",
+    ["spell haste rating"]    = "HasteRating",
+    ["shield block rating"]   = "BlockRating",
 }
 
 local GLOBAL_STAT_NAMES = {
@@ -159,6 +175,18 @@ local GLOBAL_STAT_NAMES = {
     { "ITEM_MOD_BLOCK_VALUE_SHORT",              "BlockValue" },
     { "ITEM_MOD_ARMOR_PENETRATION_RATING_SHORT", "ArmorPenetration" },
     { "ITEM_MOD_SPELL_PENETRATION_SHORT",        "SpellPenetration" },
+    { "ITEM_MOD_MASTERY_RATING_SHORT",           "MasteryRating" },
+    { "STAT_MASTERY",                            "MasteryRating" },
+    { "ITEM_MOD_VERSATILITY",                    "Versatility" },
+    { "STAT_VERSATILITY",                        "Versatility" },
+    { "ITEM_MOD_CR_LIFESTEAL_SHORT",             "Leech" },
+    { "STAT_LIFESTEAL",                          "Leech" },
+    { "ITEM_MOD_CR_AVOIDANCE_SHORT",             "Avoidance" },
+    { "STAT_AVOIDANCE",                          "Avoidance" },
+    { "ITEM_MOD_CR_SPEED_SHORT",                 "Speed" },
+    { "STAT_SPEED",                              "Speed" },
+    { "ITEM_MOD_RESILIENCE_RATING_SHORT",        "Resilience" },
+    { "ITEM_MOD_PVP_POWER_SHORT",                "PvpPower" },
     { "STAT_STRENGTH",                           "Strength" },
     { "STAT_AGILITY",                            "Agility" },
     { "STAT_STAMINA",                            "Stamina" },
@@ -296,7 +324,7 @@ local function extractStatsFromPhrase(phrase)
     if not phrase then return stats, false end
 
     -- Strip trailing duration/cooldown clauses before splitting
-    local body = phrase
+    local body = phrase:gsub("[\r\n]+", ", ")
     body = body:gsub("%s*[%(%[]?%d+%s*[MmSs][ie][nc]%s*[Cc]ooldown[%)]?", "")
     body = body:gsub("%s*for%s+%d+%.?%d*%s*[SsMm][ei][cn][^%.]*%.?$", "")
     body = body:gsub("%s*lasting%s+%d+%.?%d*%s*[SsMm][ei][cn][^%.]*%.?$", "")
@@ -327,7 +355,7 @@ local function extractStatsFromPhrase(phrase)
     local parts = {}
     for seg in (body .. ","):gmatch("([^,]+),") do
         for sub in (seg .. " and "):gmatch("(.-)%s+and%s+") do
-            sub = cleanText(sub)
+            sub = cleanText(sub):gsub("%.$", "")
             if sub ~= "" then table.insert(parts, sub) end
         end
     end
@@ -402,6 +430,9 @@ local NON_COMBAT_PROFESSIONS = {
 local function isIgnoredNonCombatEquip(body)
     if not body then return false end
     local low = body:lower():gsub("%.$", "")
+    if low:find("reputation gains") or low:find("champion the causes of") then
+        return true
+    end
     local prof = low:match("^increased%s+([%a%s]-)%s*%+%d+$")
         or low:match("^([%a%s]-)%s*%+%d+$")
         or low:match("^%+%d+%s+([%a%s]-)%s*skill$")
@@ -645,7 +676,29 @@ local function parseEquipStatLine(body, stats, effects, classFile)
         end
     end
 
-    -- 3. Spell damage & healing (including party-wide Forever auras)
+    -- 3. TBC dual healing + spell damage ("Increases healing done by up to X and damage done by up to Y ...")
+    if not parsedAny then
+        local hDual, dDual = text:match("^[Ii]ncreases healing done by up to (%d[%d,%.]*) and damage done by up to (%d[%d,%.]*)")
+        if hDual and dDual then
+            addStat(matchedStats, "Healing", parseNumber(hDual))
+            addStat(matchedStats, "SpellDamage", parseNumber(dDual))
+            parsedAny = true
+        end
+    end
+
+    -- 3b. Unified WotLK/MoP+ Spell Power ("Increases [your] spell power by X.")
+    if not parsedAny then
+        local spPow = text:match("^[Ii]ncreases your spell power by (%d[%d,%.]*)%.?$")
+            or text:match("^[Ii]ncreases spell power by (%d[%d,%.]*)%.?$")
+        if spPow then
+            local v = parseNumber(spPow)
+            addStat(matchedStats, "SpellDamage", v)
+            addStat(matchedStats, "Healing", v)
+            parsedAny = true
+        end
+    end
+
+    -- 3c. Spell damage & healing (including party-wide Forever auras)
     if not parsedAny then
         local spBoth = text:match("^[Ii]ncreases damage and healing done by magical spells and effects.- by up to (%d[%d,%.]*)%.?$")
             or text:match("^[Ii]ncreases spell damage and healing by up to (%d[%d,%.]*)%.?$")
@@ -694,7 +747,7 @@ local function parseEquipStatLine(body, stats, effects, classFile)
         end
     end
 
-    -- 7. Forever split crit & generic crit
+    -- 7. Split crit, TBC ratings & generic crit
     if not parsedAny then
         local physCrit = text:match("^[Ii]mproves your chance to get a [Cc]ritical [Ss]trike with [Mm]elee and [Rr]anged attacks by (%d[%d,%.]*)%%%.?$")
             or text:match("^[Ii]mproves your chance to get a [Cc]ritical [Ss]trike with melee attacks by (%d[%d,%.]*)%%%.?$")
@@ -708,6 +761,7 @@ local function parseEquipStatLine(body, stats, effects, classFile)
     if not parsedAny then
         local spellCrit = text:match("^[Ii]mproves your chance to get a [Cc]ritical [Ss]trike with [Ss]pells by (%d[%d,%.]*)%%%.?$")
             or text:match("^[Ii]ncreases the spell critical chance of all party members within %d+ yards? by (%d[%d,%.]*)%%%.?$")
+            or text:match("^[Ii]mproves [Ss]pell critical strike rating by (%d[%d,%.]*)%.?$")
         if spellCrit then
             if not classFile or SPELL_CRIT_CLASSES[classFile] then
                 addStat(matchedStats, "CritRating", parseNumber(spellCrit))
@@ -718,6 +772,8 @@ local function parseEquipStatLine(body, stats, effects, classFile)
     if not parsedAny then
         local genCrit = text:match("^[Ii]mproves your chance to get a [Cc]ritical [Ss]trike by (%d[%d,%.]*)%%%.?$")
             or text:match("^[Ii]ncreases your critical strike rating by (%d[%d,%.]*)%.?$")
+            or text:match("^[Ii]mproves critical strike rating by (%d[%d,%.]*)%.?$")
+            or text:match("^[Ii]mproves your critical strike rating by (%d[%d,%.]*)%.?$")
             or text:match("^[Ii]ncreases critical strike chance by (%d[%d,%.]*)%%%.?$")
         if genCrit then
             addStat(matchedStats, "CritRating", parseNumber(genCrit))
@@ -725,7 +781,7 @@ local function parseEquipStatLine(body, stats, effects, classFile)
         end
     end
 
-    -- 8. Hit (generic, spell, ranged)
+    -- 8. Hit (generic, spell, ranged, TBC ratings)
     if not parsedAny then
         local rangedHit = text:match("^[Ii]mproves your chance to hit with ranged weapons by (%d[%d,%.]*)%%%.?$")
         if rangedHit then
@@ -737,6 +793,7 @@ local function parseEquipStatLine(body, stats, effects, classFile)
     end
     if not parsedAny then
         local spellHit = text:match("^[Ii]mproves your chance to hit with spells by (%d[%d,%.]*)%%%.?$")
+            or text:match("^[Ii]mproves [Ss]pell hit rating by (%d[%d,%.]*)%.?$")
         if spellHit then
             if not classFile or SPELL_CRIT_CLASSES[classFile] then
                 addStat(matchedStats, "HitRating", parseNumber(spellHit))
@@ -747,6 +804,8 @@ local function parseEquipStatLine(body, stats, effects, classFile)
     if not parsedAny then
         local genHit = text:match("^[Ii]mproves your chance to hit by (%d[%d,%.]*)%%%.?$")
             or text:match("^[Ii]ncreases your hit rating by (%d[%d,%.]*)%.?$")
+            or text:match("^[Ii]mproves hit rating by (%d[%d,%.]*)%.?$")
+            or text:match("^[Ii]mproves your hit rating by (%d[%d,%.]*)%.?$")
         if genHit then
             addStat(matchedStats, "HitRating", parseNumber(genHit))
             parsedAny = true
@@ -758,6 +817,9 @@ local function parseEquipStatLine(body, stats, effects, classFile)
         local haste = text:match("^[Ii]ncreases your attack and casting speed by (%d[%d,%.]*)%%%.?$")
             or text:match("^[Ii]ncreases attack speed by (%d[%d,%.]*)%%%.?$")
             or text:match("^[Ii]ncreases your haste rating by (%d[%d,%.]*)%.?$")
+            or text:match("^[Ii]mproves haste rating by (%d[%d,%.]*)%.?$")
+            or text:match("^[Ii]mproves your haste rating by (%d[%d,%.]*)%.?$")
+            or text:match("^[Ii]mproves [Ss]pell haste rating by (%d[%d,%.]*)%.?$")
             or text:match("^[Ii]ncreases haste by (%d[%d,%.]*)%%%.?$")
         if haste then
             addStat(matchedStats, "HasteRating", parseNumber(haste))
@@ -766,6 +828,8 @@ local function parseEquipStatLine(body, stats, effects, classFile)
     end
     if not parsedAny then
         local exp = text:match("^[Ii]ncreases expertise rating by (%d[%d,%.]*)%.?$")
+            or text:match("^[Ii]ncreases your expertise rating by (%d[%d,%.]*)%.?$")
+            or text:match("^[Ii]mproves your? expertise rating by (%d[%d,%.]*)%.?$")
             or text:match("^[Ii]ncreases your expertise by (%d[%d,%.]*)%%?%.?$")
         if exp then
             addStat(matchedStats, "ExpertiseRating", parseNumber(exp))
@@ -791,9 +855,10 @@ local function parseEquipStatLine(body, stats, effects, classFile)
         end
     end
 
-    -- 10. AP / RAP / Feral AP / Block Value / Defense / Dodge / Parry / Block % / All Resistances
+    -- 10. AP / RAP / Feral AP / Block Value / Defense / Dodge / Parry / Block / Resilience / All Resistances
     if not parsedAny then
         local feralAp = text:match("^%+(%d[%d,%.]*) Attack Power in Cat, Bear")
+            or text:match("^[Ii]ncreases attack power by (%d[%d,%.]*) in Cat, Bear")
         if feralAp then
             addStat(matchedStats, "FeralAp", parseNumber(feralAp))
             parsedAny = true
@@ -825,6 +890,8 @@ local function parseEquipStatLine(body, stats, effects, classFile)
     end
     if not parsedAny then
         local blk = text:match("^[Ii]ncreases your chance to block attacks with a shield by (%d[%d,%.]*)%%%.?$")
+            or text:match("^[Ii]ncreases your shield block rating by (%d[%d,%.]*)%.?$")
+            or text:match("^[Ii]ncreases your? block rating by (%d[%d,%.]*)%.?$")
         if blk then
             addStat(matchedStats, "BlockRating", parseNumber(blk))
             parsedAny = true
@@ -832,6 +899,7 @@ local function parseEquipStatLine(body, stats, effects, classFile)
     end
     if not parsedAny then
         local dodge = text:match("^[Ii]ncreases your chance to dodge an attack by (%d[%d,%.]*)%%%.?$")
+            or text:match("^[Ii]ncreases your? dodge rating by (%d[%d,%.]*)%.?$")
         if dodge then
             addStat(matchedStats, "DodgeRating", parseNumber(dodge))
             parsedAny = true
@@ -839,6 +907,7 @@ local function parseEquipStatLine(body, stats, effects, classFile)
     end
     if not parsedAny then
         local parry = text:match("^[Ii]ncreases your chance to parry an attack by (%d[%d,%.]*)%%%.?$")
+            or text:match("^[Ii]ncreases your? parry rating by (%d[%d,%.]*)%.?$")
         if parry then
             addStat(matchedStats, "ParryRating", parseNumber(parry))
             parsedAny = true
@@ -846,10 +915,19 @@ local function parseEquipStatLine(body, stats, effects, classFile)
     end
     if not parsedAny then
         local def = text:match("^[Ii]ncreases defense rating by (%d[%d,%.]*)%.?$")
+            or text:match("^[Ii]ncreases your defense rating by (%d[%d,%.]*)%.?$")
             or text:match("^Defense %+(%d[%d,%.]*)%.?$")
             or text:match("^[Ii]ncreases defense by (%d[%d,%.]*)%.?$")
         if def then
             addStat(matchedStats, "DefenseRating", parseNumber(def))
+            parsedAny = true
+        end
+    end
+    if not parsedAny then
+        local res = text:match("^[Ii]mproves your? resilience rating by (%d[%d,%.]*)%.?$")
+            or text:match("^[Ii]ncreases your? resilience rating by (%d[%d,%.]*)%.?$")
+        if res then
+            addStat(matchedStats, "Resilience", parseNumber(res))
             parsedAny = true
         end
     end
@@ -966,6 +1044,8 @@ local function parseUseEffect(body, cooldownSec, effects)
     if not dMin then
         dMin = body:match("[Ii]nflicts%s+(%d[%d,]*)%s+[%a%s]*damage")
             or body:match("[Dd]eals%s+(%d[%d,]*)%s+[%a%s]*damage")
+            or body:match("[Tt]akes?%s+(%d[%d,]*)%s+[%a%s]*damage")
+            or body:match("[Ss]uffers?%s+(%d[%d,]*)%s+[%a%s]*damage")
             or body:match("for%s+(%d[%d,]*)%s+[%a%s]*damage")
         dMax = dMin
     end
@@ -982,7 +1062,8 @@ local function parseUseEffect(body, cooldownSec, effects)
     end
 
     -- 3. Use absorb shield
-    local abs = body:match("[Aa]bsorbs%s+(%d[%d,]*)%s+[%a%s]*damage")
+    local abs = body:match("[Aa]bsorb[sing]*%s+up%s+to%s+(%d[%d,]*)%s+[%a%s]*damage")
+        or body:match("[Aa]bsorb[sing]*%s+(%d[%d,]*)%s+[%a%s]*damage")
     if abs then
         table.insert(effects, {
             kind = "use_absorb",
@@ -1053,15 +1134,15 @@ local function parseProcEffect(prefix, body, effects)
         end
     end
 
-    -- 3. Stat proc (with duration)
-    if duration and (body:find("[Ii]ncreases") or body:find("[Gg]rants") or body:find("[Gg]ain") or body:find("%+")) then
+    -- 3. Stat proc (with or without explicit duration)
+    if duration or body:find("[Ii]ncreases") or body:find("[Gg]rants") or body:find("[Gg]ain") or body:find("%+") then
         local procStats, ok = extractStatsFromPhrase(body)
         if ok then
             table.insert(effects, {
                 kind = "proc_stat",
                 rawText = prefix .. body,
                 stats = procStats,
-                duration = duration,
+                duration = duration or 12,
                 procChance = procChance,
                 stacks = stacks,
             })
@@ -1069,7 +1150,7 @@ local function parseProcEffect(prefix, body, effects)
         end
     end
 
-    -- 4. Direct damage / DoT / Lifesteal proc
+    -- 4. Direct damage / DoT / Absorb / Lifesteal proc
     local lifeSteal = body:match("[Ss]teals%s+(%d[%d,]*)%s+life")
     if lifeSteal then
         local v = parseNumber(lifeSteal)
@@ -1083,11 +1164,14 @@ local function parseProcEffect(prefix, body, effects)
         return true
     end
 
+    local matchedAny = false
     local dMin, dMax = body:match("(%d[%d,]*)%s+to%s+(%d[%d,]*)%s+[%a%s]*damage")
     if not dMin then
         dMin = body:match("for%s+(%d[%d,]*)%s+[%a%s]*damage")
             or body:match("[Ii]nflicts%s+(%d[%d,]*)%s+[%a%s]*damage")
             or body:match("[Dd]eals%s+(%d[%d,]*)%s+[%a%s]*damage")
+            or body:match("[Tt]akes?%s+(%d[%d,]*)%s+[%a%s]*damage")
+            or body:match("[Ss]uffers?%s+(%d[%d,]*)%s+[%a%s]*damage")
         dMax = dMin
     end
     if dMin then
@@ -1099,6 +1183,22 @@ local function parseProcEffect(prefix, body, effects)
             duration = duration,
             procChance = procChance,
         })
+        matchedAny = true
+    end
+
+    local pAbs = body:match("[Aa]bsorb[sing]*%s+up%s+to%s+(%d[%d,]*)%s+[%a%s]*damage")
+        or body:match("[Aa]bsorb[sing]*%s+(%d[%d,]*)%s+[%a%s]*damage")
+    if pAbs then
+        table.insert(effects, {
+            kind = "proc_absorb",
+            rawText = prefix .. body,
+            absorb = parseNumber(pAbs),
+            duration = duration,
+            procChance = procChance,
+        })
+        matchedAny = true
+    end
+    if matchedAny then
         return true
     end
 
@@ -1125,6 +1225,20 @@ local function parseProcEffect(prefix, body, effects)
             eff.healMax = rMax or rMin
         end
         table.insert(effects, eff)
+        return true
+    end
+
+    -- 6. Unnumbered variable combat buff proc (e.g. Retail random-spirit / combat-capabilities procs)
+    local low = body:lower()
+    if low:find("combat capabilities")
+        or (low:find("random") and (low:find("spirit") or low:find("blessing") or low:find("boon") or low:find("power"))) then
+        table.insert(effects, {
+            kind = "proc_generic_stat",
+            rawText = prefix .. body,
+            duration = duration or 20,
+            procChance = procChance,
+            lowChance = low:find("low chance") ~= nil,
+        })
         return true
     end
 
@@ -1246,6 +1360,21 @@ local API_STAT_MAP = {
     ITEM_MOD_BLOCK_VALUE_SHORT            = "BlockValue",
     ITEM_MOD_ARMOR_PENETRATION_RATING_SHORT = "ArmorPenetration",
     ITEM_MOD_SPELL_PENETRATION_SHORT      = "SpellPenetration",
+    ITEM_MOD_MASTERY_RATING_SHORT         = "MasteryRating",
+    ITEM_MOD_VERSATILITY                  = "Versatility",
+    ITEM_MOD_CR_LIFESTEAL_SHORT           = "Leech",
+    ITEM_MOD_CR_AVOIDANCE_SHORT           = "Avoidance",
+    ITEM_MOD_CR_SPEED_SHORT               = "Speed",
+    ITEM_MOD_RESILIENCE_RATING_SHORT      = "Resilience",
+    ITEM_MOD_PVP_POWER_SHORT              = "PvpPower",
+    EMPTY_SOCKET_PRISMATIC                = "Socket",
+    EMPTY_SOCKET_RED                      = "Socket",
+    EMPTY_SOCKET_YELLOW                   = "Socket",
+    EMPTY_SOCKET_BLUE                     = "Socket",
+    EMPTY_SOCKET_META                     = "Socket",
+    EMPTY_SOCKET_COGWHEEL                 = "Socket",
+    EMPTY_SOCKET_HYDRAULIC                = "Socket",
+    EMPTY_SOCKET_DOMINATION               = "Socket",
     RESISTANCE0_NAME                      = "Armor",
     RESISTANCE1_NAME                      = "HolyResist",
     RESISTANCE2_NAME                      = "FireResist",
@@ -1467,7 +1596,9 @@ function Parser.ParseItem(itemLink, tooltipData, classFile, tooltipFrame)
             if type(val) == "number" and val ~= 0 then
                 hadApiStats = true
                 local canonical = API_STAT_MAP[apiKey]
-                if canonical and not parsed.baseStats[canonical] then
+                if canonical == "Socket" then
+                    addStat(parsed.baseStats, "Socket", val)
+                elseif canonical and not parsed.baseStats[canonical] then
                     parsed.baseStats[canonical] = val
                 end
                 if apiKey == "ITEM_MOD_SPELL_POWER_SHORT" and not parsed.baseStats.Healing then

@@ -203,13 +203,45 @@ local STAT_GROUPS = {
             { "RangedDps", "Ranged DPS" },    { "ArmorPenetration", "Armor Pen" },
         },
     },
-    {
-        title = "Ratings (per 1% on Forever)",
-        stats = {
-            { "CritRating", "Crit %" },       { "HitRating", "Hit %" },
-            { "HasteRating", "Haste %" },     { "ExpertiseRating", "Expertise %" },
-        },
-    },
+    (function()
+        if Compat.IS_RETAIL then
+            return {
+                title = "Secondary & Tertiary Stats",
+                stats = {
+                    { "CritRating", "Crit" },          { "HasteRating", "Haste" },
+                    { "MasteryRating", "Mastery" },    { "Versatility", "Versatility" },
+                    { "Leech", "Leech" },              { "Avoidance", "Avoidance" },
+                    { "Speed", "Speed" },              { "Socket", "Socket" },
+                },
+            }
+        elseif Compat.IS_MOP then
+            return {
+                title = "Ratings & Secondary Stats",
+                stats = {
+                    { "CritRating", "Crit" },          { "HitRating", "Hit" },
+                    { "HasteRating", "Haste" },        { "ExpertiseRating", "Expertise" },
+                    { "MasteryRating", "Mastery" },    { "Socket", "Socket" },
+                    { "Resilience", "Resilience" },    { "PvpPower", "PvP Power" },
+                },
+            }
+        elseif Compat.IS_TBC then
+            return {
+                title = "Combat Ratings & Sockets",
+                stats = {
+                    { "CritRating", "Crit" },          { "HitRating", "Hit" },
+                    { "HasteRating", "Haste" },        { "ExpertiseRating", "Expertise" },
+                    { "Socket", "Socket" },            { "Resilience", "Resilience" },
+                },
+            }
+        end
+        return {
+            title = "Ratings (per 1%)",
+            stats = {
+                { "CritRating", "Crit %" },       { "HitRating", "Hit %" },
+                { "HasteRating", "Haste %" },     { "ExpertiseRating", "Expertise %" },
+            },
+        }
+    end)(),
     {
         title = "Spell & Healing",
         stats = {
@@ -541,7 +573,7 @@ local function buildArrowsAndUIPage(panel)
     local arrowCard = Theme.CreateCard(panel, L["Green Upgrade Arrows"])
     arrowCard:SetPoint("TOPLEFT", 0, 0)
     arrowCard:SetPoint("TOPRIGHT", 0, 0)
-    arrowCard:SetHeight(258)
+    arrowCard:SetHeight(248)
 
     local swDefs = {
         { L["Bags (Blizzard & DaylightUI)"], L["Show green upgrade arrows on items in your bags."], "showBagArrows" },
@@ -571,7 +603,7 @@ local function buildArrowsAndUIPage(panel)
         function(v) _G.OneGearDB.settings.minUpgradePercent = v; Engine.InvalidateCache() end,
         function(v) return string.format("%.1f%%", v) end
     )
-    sMinPct:SetPoint("TOPLEFT", 6, -164)
+    sMinPct:SetPoint("TOPLEFT", 6, -162)
     sMinPct:SetWidth(238)
 
     local sScale = Theme.CreateSliderRow(
@@ -580,11 +612,11 @@ local function buildArrowsAndUIPage(panel)
         function(v) _G.OneGearDB.settings.arrowScale = v; Engine.InvalidateCache() end,
         function(v) return string.format("x%.1f", v) end
     )
-    sScale:SetPoint("TOPLEFT", 254, -164)
+    sScale:SetPoint("TOPLEFT", 254, -162)
     sScale:SetWidth(240)
 
     local cLbl = arrowCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    cLbl:SetPoint("TOPLEFT", 14, -220)
+    cLbl:SetPoint("TOPLEFT", 14, -216)
     cLbl:SetText(L["Icon Corner:"])
     Theme.ColorText(cLbl, "textDim")
 
@@ -606,7 +638,7 @@ local function buildArrowsAndUIPage(panel)
     uiCard:SetPoint("BOTTOMRIGHT", 0, 0)
 
     local cbLbl = uiCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    cbLbl:SetPoint("TOPLEFT", 14, -40)
+    cbLbl:SetPoint("TOPLEFT", 14, -34)
     cbLbl:SetText(L["Character Window Button:"])
     Theme.ColorText(cbLbl, "text")
 
@@ -625,10 +657,10 @@ local function buildArrowsAndUIPage(panel)
             end
         end
     )
-    cbSeg:SetPoint("TOPRIGHT", -14, -36)
+    cbSeg:SetPoint("TOPRIGHT", -14, -30)
 
     local thLbl = uiCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    thLbl:SetPoint("TOPLEFT", 14, -76)
+    thLbl:SetPoint("TOPLEFT", 14, -64)
     thLbl:SetText(L["Color Scheme:"])
     Theme.ColorText(thLbl, "text")
 
@@ -643,12 +675,26 @@ local function buildArrowsAndUIPage(panel)
         function() return Theme.GetSchemeKey() end,
         function(id) Theme.SetScheme(id) end
     )
-    thSeg:SetPoint("TOPRIGHT", -14, -72)
+    thSeg:SetPoint("TOPRIGHT", -14, -60)
+
+    local swMinimap = Theme.CreateSwitchRow(
+        uiCard, L["Show minimap icon"], L["Show the OneGear button on the minimap."],
+        function() return Engine.GetConfig().showMinimapButton ~= false end,
+        function(v)
+            _G.OneGearDB.settings.showMinimapButton = v
+            if OG.MinimapButton and OG.MinimapButton.UpdateVisibility then
+                OG.MinimapButton.UpdateVisibility()
+            end
+        end
+    )
+    swMinimap:SetPoint("TOPLEFT", 6, -90)
+    swMinimap:SetPoint("TOPRIGHT", -6, -90)
+    swMinimap:SetHeight(22)
 
     return function()
         for _, sw in ipairs(switches) do sw:Refresh() end
         sMinPct:Refresh(); sScale:Refresh(); cornerSeg:Refresh()
-        cbSeg:Refresh(); thSeg:Refresh()
+        cbSeg:Refresh(); thSeg:Refresh(); swMinimap:Refresh()
     end
 end
 
@@ -883,7 +929,7 @@ local function updateCharBadge()
     local classFile, classLocal = Compat.GetPlayerClass()
     local hex = Compat.GetClassColorHex(classFile)
     local band = Engine.GetBand()
-    local bandText = (band == "max") and L["Level 60"] or string.format(L["Lvl %d (%s)"], Compat.GetPlayerLevel(), Engine.GetBandShortLabel(band))
+    local bandText = (band == "max") and Engine.GetBandLabel("max") or string.format(L["Lvl %d (%s)"], Compat.GetPlayerLevel(), Engine.GetBandShortLabel(band))
     charBadgeFS:SetText(string.format("|cff%s%s|r\n|cff9aa6c0%s|r", hex, classLocal, bandText))
 end
 
@@ -1109,6 +1155,15 @@ function UI.ToggleOptions()
 end
 
 -- Diagnostic scan across equipped and bag items
+local NON_COMBAT_EQUIP_LOCS = {
+    INVTYPE_TABARD = true,
+    INVTYPE_BODY = true,
+    INVTYPE_BAG = true,
+    INVTYPE_AMMO = true,
+    INVTYPE_NON_EQUIP = true,
+    INVTYPE_NON_EQUIP_IGNORE = true,
+}
+
 function UI.RunDiag()
     local classFile = select(1, Compat.GetPlayerClass())
     local itemsScanned = 0
@@ -1118,6 +1173,10 @@ function UI.RunDiag()
 
     local function inspect(link, tipData)
         if not link or not tipData then return end
+        local _, _, _, equipLoc = Compat.GetItemInfoInstant(link)
+        if not equipLoc or equipLoc == "" or NON_COMBAT_EQUIP_LOCS[equipLoc] then
+            return
+        end
         local p = Parser.ParseItem(link, tipData, classFile, nil)
         if p then
             itemsScanned = itemsScanned + 1
@@ -1134,9 +1193,11 @@ function UI.RunDiag()
     end
 
     for slot = 1, 18 do
-        local link = GetInventoryItemLink and GetInventoryItemLink("player", slot)
-        if link then
-            inspect(link, Compat.GetInventoryTooltipData("player", slot))
+        if slot ~= 4 then
+            local link = GetInventoryItemLink and GetInventoryItemLink("player", slot)
+            if link then
+                inspect(link, Compat.GetInventoryTooltipData("player", slot))
+            end
         end
     end
 
@@ -1171,9 +1232,9 @@ end
 local function runArrowsDiag()
     local cfg = Engine.GetConfig()
     local st = OG.UpgradeArrows and OG.UpgradeArrows.GetStatus and OG.UpgradeArrows.GetStatus() or {}
-    printMsg(string.format("Arrows: init=%s, bagPlugin=%s (DaylightUI=%s), duiQuest=%s, duiRolls=%s, showBags=%s, rollHook=%s, showRolls=%s, minPct=%.1f%%, checkLvl=%s",
+    printMsg(string.format("Arrows: init=%s, bagPlugin=%s (DaylightUI=%s), betterBags=%s (%s), euiBags=%s, duiQuest=%s, duiRolls=%s, showBags=%s, rollHook=%s, showRolls=%s, minPct=%.1f%%, checkLvl=%s",
         tostring(st.initialized), tostring(st.baganatorRegistered), tostring(st.isDaylightBags),
-        tostring(st.daylightNpcHooked), tostring(st.daylightRollsHooked), tostring(cfg.showBagArrows), tostring(st.rollFramesHooked),
+        tostring(st.betterBagsRegistered), tostring(st.betterBagsProvider or "n/a"), tostring(st.ellesmereBagsRegistered), tostring(st.daylightNpcHooked), tostring(st.daylightRollsHooked), tostring(cfg.showBagArrows), tostring(st.rollFramesHooked),
         tostring(cfg.showRollArrows ~= false), cfg.minUpgradePercent or 0.5, tostring(cfg.checkLevelForArrows)))
 
     local level = Compat.GetPlayerLevel()

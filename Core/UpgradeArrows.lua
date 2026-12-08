@@ -7,6 +7,11 @@ OG.UpgradeArrows = UpgradeArrows
 
 local initialized = false
 local baganatorRegistered = false
+local betterBagsRegistered = false
+local betterBagsAddon = nil
+local betterBagsItemsModule = nil
+local betterBagsRetryScheduled = false
+local ellesmereBagsRegistered = false
 local rollFramesHooked = false
 local daylightNpcHooked = false
 local daylightJournalHooked = false
@@ -25,35 +30,42 @@ local CORNER_ANCHORS = {
     bottom_right = { point = "BOTTOMRIGHT", x = -1, y = 1  },
 }
 
-local function applyArrowStyle(tex, anchor)
+local function applyArrowStyle(tex, anchor, cornerOverride)
     local cfg = Engine.GetConfig()
     local scale = tonumber(cfg.arrowScale) or 1.1
-    local corner = CORNER_ANCHORS[cfg.arrowCorner or "top_left"] or CORNER_ANCHORS.top_left
+    local cornerKey = cornerOverride or cfg.arrowCorner or "top_left"
+    local corner = CORNER_ANCHORS[cornerKey] or CORNER_ANCHORS.top_left
     tex:SetSize(math.floor(14 * scale + 0.5), math.floor(15 * scale + 0.5))
     tex:ClearAllPoints()
     tex:SetPoint(corner.point, anchor, corner.point, corner.x, corner.y)
 end
 
-function UpgradeArrows.CreateArrowTexture(parent, anchorTarget)
+function UpgradeArrows.CreateArrowTexture(parent, anchorTarget, cornerOverride)
     local tex = parent:CreateTexture(nil, "OVERLAY", nil, 7)
     tex:SetTexture(ARROW_TEXTURE)
     tex:SetVertexColor(1, 1, 1, 1)
     tex:Hide()
-    applyArrowStyle(tex, anchorTarget or parent)
+    applyArrowStyle(tex, anchorTarget or parent, cornerOverride)
     trackedArrows[parent] = tex
     return tex
 end
 
-local function ensureArrow(button, anchorTarget)
+local function ensureArrow(button, anchorTarget, textureParent, cornerOverride)
     if not button then return nil end
     if anchorTarget then
         button._oneGearArrowAnchor = anchorTarget
     end
+    button._oneGearArrowCornerOverride = cornerOverride
     local anchor = button._oneGearArrowAnchor or button
     if not button._oneGearArrow then
-        button._oneGearArrow = UpgradeArrows.CreateArrowTexture(button, anchor)
+        local tex = UpgradeArrows.CreateArrowTexture(textureParent or button, anchor, cornerOverride)
+        button._oneGearArrow = tex
+        if textureParent and textureParent ~= button then
+            trackedArrows[textureParent] = nil
+            trackedArrows[button] = tex
+        end
     else
-        applyArrowStyle(button._oneGearArrow, anchor)
+        applyArrowStyle(button._oneGearArrow, anchor, cornerOverride)
     end
     return button._oneGearArrow
 end
@@ -69,7 +81,7 @@ local function resolveIconAnchor(btn)
     return btn
 end
 
-local function setButtonUpgrade(button, link, enabled, tooltipData, anchorTarget)
+local function setButtonUpgrade(button, link, enabled, tooltipData, anchorTarget, textureParent, cornerOverride)
     if not button then return end
     if not enabled or not link then
         if button._oneGearArrow then
@@ -81,7 +93,7 @@ local function setButtonUpgrade(button, link, enabled, tooltipData, anchorTarget
     local cfg = Engine.GetConfig()
     local isUp = Engine.IsItemLinkUpgrade(link, cfg.checkLevelForArrows ~= false, tooltipData)
     if isUp == nil then
-        retryQueue[button] = { link = link, enabled = enabled, tooltipData = tooltipData, anchorTarget = anchorTarget }
+        retryQueue[button] = { link = link, enabled = enabled, tooltipData = tooltipData, anchorTarget = anchorTarget, textureParent = textureParent, cornerOverride = cornerOverride }
         if not retryScheduled and C_Timer and C_Timer.After then
             retryScheduled = true
             C_Timer.After(0.15, function()
@@ -90,7 +102,7 @@ local function setButtonUpgrade(button, link, enabled, tooltipData, anchorTarget
                 retryQueue = {}
                 for btn, info in pairs(pending) do
                     if btn:IsShown() then
-                        setButtonUpgrade(btn, info.link, info.enabled, info.tooltipData, info.anchorTarget)
+                        setButtonUpgrade(btn, info.link, info.enabled, info.tooltipData, info.anchorTarget, info.textureParent, info.cornerOverride)
                     end
                 end
             end)
@@ -98,7 +110,7 @@ local function setButtonUpgrade(button, link, enabled, tooltipData, anchorTarget
         return
     end
 
-    local arrow = ensureArrow(button, anchorTarget)
+    local arrow = ensureArrow(button, anchorTarget, textureParent, cornerOverride)
     if arrow then
         arrow:SetShown(isUp == true)
     end
@@ -207,6 +219,92 @@ local function registerBaganatorPlugin()
                 return c.showBagArrows and (Engine.IsItemLinkUpgrade(link, c.checkLevelForArrows ~= false) == true)
             end)
         end
+    end
+end
+
+local function registerBetterBagsPlugin()
+    if betterBagsRegistered then return end
+    if type(_G.LibStub) ~= "table" and type(_G.LibStub) ~= "function" then return end
+    local okAce, aceAddon = pcall(_G.LibStub, "AceAddon-3.0", true)
+    if not (okAce and aceAddon and type(aceAddon.GetAddon) == "function") then return end
+    local bb = aceAddon:GetAddon("BetterBags", true)
+    if not (bb and type(bb.GetModule) == "function") then return end
+    local items = bb:GetModule("Items", true)
+    if not (items and type(items.RegisterUpgradeProvider) == "function") then return end
+
+    betterBagsRegistered = true
+    betterBagsAddon = bb
+    betterBagsItemsModule = items
+    pcall(items.RegisterUpgradeProvider, items, "OneGear", function(data)
+        local c = Engine.GetConfig()
+        if not c.showBagArrows or not data or data.isItemEmpty or not data.itemInfo or not data.itemInfo.itemLink then
+            return false
+        end
+        local link = data.itemInfo.itemLink
+        if not link:find("|Hitem:", 1, true) then
+            return false
+        end
+        local tipData = (data.bagid ~= nil and data.slotid ~= nil) and Compat.GetBagTooltipData(data.bagid, data.slotid) or nil
+        local isUp = Engine.IsItemLinkUpgrade(link, c.checkLevelForArrows ~= false, tipData)
+        if isUp == nil then
+            if not betterBagsRetryScheduled and C_Timer and C_Timer.After then
+                betterBagsRetryScheduled = true
+                C_Timer.After(0.25, function()
+                    betterBagsRetryScheduled = false
+                    if betterBagsItemsModule and type(betterBagsItemsModule.InvalidateUpgrades) == "function" then
+                        pcall(betterBagsItemsModule.InvalidateUpgrades, betterBagsItemsModule, true)
+                    end
+                end)
+            end
+            return false
+        end
+        return isUp == true
+    end)
+
+    -- Auto-select OneGear if the user hasn't picked a provider explicitly and Pawn isn't registered
+    local function selectBetterBagsProvider()
+        if not betterBagsAddon or not betterBagsItemsModule then return end
+        local db = betterBagsAddon:GetModule("Database", true)
+        if not (db and db.data and db.data.profile) then
+            if db and C_Timer and C_Timer.After then
+                C_Timer.After(0.5, selectBetterBagsProvider)
+            end
+            return
+        end
+        local userSet = db.GetUpgradeIconProviderUserSet and db:GetUpgradeIconProviderUserSet()
+        local hasPawn = betterBagsItemsModule.upgradeProviders and betterBagsItemsModule.upgradeProviders["Pawn"] ~= nil
+        if not userSet and not hasPawn then
+            db.data.profile.upgradeIconProvider = "OneGear"
+        end
+        if type(betterBagsItemsModule.InvalidateUpgrades) == "function" then
+            pcall(betterBagsItemsModule.InvalidateUpgrades, betterBagsItemsModule, true)
+        end
+    end
+    selectBetterBagsProvider()
+end
+
+local function registerEllesmereBagsPlugin()
+    if ellesmereBagsRegistered then return end
+    local euiBags = _G.EUI_Bags
+    if type(euiBags) ~= "table" or type(euiBags.RegisterItemOverlayIcon) ~= "function" then
+        return
+    end
+    ellesmereBagsRegistered = true
+    pcall(euiBags.RegisterItemOverlayIcon, "OneGear", function(btn, data)
+        if not btn then return end
+        btn._oneGearIsEllesmere = true
+        local c = Engine.GetConfig()
+        if not c.showBagArrows or not data or not data.itemLink then
+            if btn._oneGearArrow then btn._oneGearArrow:Hide() end
+            return
+        end
+        local cornerOverride = (c.arrowCorner == nil or c.arrowCorner == "top_left") and "top_right" or nil
+        local tipData = (data.bag ~= nil and data.slot ~= nil) and Compat.GetBagTooltipData(data.bag, data.slot) or nil
+        setButtonUpgrade(btn, data.itemLink, true, tipData, btn, btn._textOverlay or btn, cornerOverride)
+    end)
+
+    if euiBags.IsVisible and euiBags:IsVisible() and type(euiBags.RefreshInventory) == "function" then
+        pcall(euiBags.RefreshInventory, euiBags)
     end
 end
 
@@ -445,8 +543,12 @@ local function updateGroupLootFrames()
 end
 
 function UpgradeArrows.RefreshAll()
+    local cfg = Engine.GetConfig()
     for btn, tex in pairs(trackedArrows) do
-        applyArrowStyle(tex, btn._oneGearArrowAnchor or btn)
+        local cornerOverride = btn._oneGearIsEllesmere
+            and ((cfg.arrowCorner == nil or cfg.arrowCorner == "top_left") and "top_right" or nil)
+            or btn._oneGearArrowCornerOverride
+        applyArrowStyle(tex, btn._oneGearArrowAnchor or btn, cornerOverride)
     end
 
     if ContainerFrameCombinedBags and ContainerFrameCombinedBags:IsShown() then
@@ -463,6 +565,21 @@ function UpgradeArrows.RefreshAll()
     if _G.Baganator and _G.Baganator.API and _G.Baganator.API.RequestItemButtonsRefresh then
         pcall(_G.Baganator.API.RequestItemButtonsRefresh)
     end
+    if betterBagsItemsModule and type(betterBagsItemsModule.InvalidateUpgrades) == "function" then
+        pcall(betterBagsItemsModule.InvalidateUpgrades, betterBagsItemsModule, true)
+    end
+    local euiBags = _G.EUI_Bags
+    if euiBags and euiBags.IsVisible and euiBags:IsVisible() and type(euiBags.RefreshInventory) == "function" then
+        pcall(euiBags.RefreshInventory, euiBags)
+    end
+    local euiReagent = _G.EUI_BagsReagent
+    if euiReagent and euiReagent.IsVisible and euiReagent:IsVisible() and type(euiReagent.RefreshInventory) == "function" then
+        pcall(euiReagent.RefreshInventory, euiReagent)
+    end
+    local euiBank = _G.EUI_BankFrame
+    if euiBank and euiBank.IsVisible and euiBank:IsVisible() and type(euiBank.RefreshInventory) == "function" then
+        pcall(euiBank.RefreshInventory, euiBank)
+    end
 
     updateMerchantItems()
     updateQuestRewards()
@@ -474,6 +591,10 @@ function UpgradeArrows.GetStatus()
     return {
         initialized = initialized,
         baganatorRegistered = baganatorRegistered,
+        betterBagsRegistered = betterBagsRegistered,
+        betterBagsProvider = (betterBagsItemsModule and betterBagsItemsModule.GetActiveUpgradeProvider)
+            and betterBagsItemsModule:GetActiveUpgradeProvider() or "n/a",
+        ellesmereBagsRegistered = ellesmereBagsRegistered,
         rollFramesHooked = rollFramesHooked,
         daylightNpcHooked = daylightNpcHooked,
         daylightJournalHooked = daylightJournalHooked,
@@ -545,10 +666,18 @@ function UpgradeArrows.Initialize()
 
     hookBlizzardBags()
     registerBaganatorPlugin()
+    registerBetterBagsPlugin()
+    registerEllesmereBagsPlugin()
     hookDaylightUI()
     if C_Timer and C_Timer.After then
         if not baganatorRegistered then
             C_Timer.After(0.5, registerBaganatorPlugin)
+        end
+        if not betterBagsRegistered then
+            C_Timer.After(0.5, registerBetterBagsPlugin)
+        end
+        if not ellesmereBagsRegistered then
+            C_Timer.After(0.5, registerEllesmereBagsPlugin)
         end
         if not daylightNpcHooked or not daylightJournalHooked or not daylightRollsHooked then
             C_Timer.After(0.5, hookDaylightUI)

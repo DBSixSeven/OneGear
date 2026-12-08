@@ -1,7 +1,7 @@
 local ADDON_NAME, OG = ...
 
 OG.ADDON_NAME = ADDON_NAME
-OG.VERSION = "1.0.5"
+OG.VERSION = "1.1.0"
 
 local Compat = {}
 OG.Compat = Compat
@@ -16,8 +16,37 @@ Compat.BUILD_NUMBER = buildNumber
 Compat.IS_FOREVER = (WOW_PROJECT_CAMELOT ~= nil and WOW_PROJECT_ID == WOW_PROJECT_CAMELOT)
     or (buildNumber >= 16000 and buildNumber < 20000)
 Compat.IS_RETAIL = (WOW_PROJECT_MAINLINE ~= nil and WOW_PROJECT_ID == WOW_PROJECT_MAINLINE)
-Compat.FLAVOR = Compat.IS_FOREVER and "forever" or (Compat.IS_RETAIL and "retail" or "classic")
-Compat.MAX_LEVEL = Compat.IS_FOREVER and 60 or (GetMaxPlayerLevel and GetMaxPlayerLevel() or 60)
+    or (buildNumber >= 100000)
+Compat.IS_MOP = (not Compat.IS_FOREVER and not Compat.IS_RETAIL)
+    and ((WOW_PROJECT_MISTS_CLASSIC ~= nil and WOW_PROJECT_ID == WOW_PROJECT_MISTS_CLASSIC)
+        or (buildNumber >= 50000 and buildNumber < 60000))
+Compat.IS_TBC = (not Compat.IS_FOREVER and not Compat.IS_RETAIL and not Compat.IS_MOP)
+    and ((WOW_PROJECT_BURNING_CRUSADE_CLASSIC ~= nil and WOW_PROJECT_ID == WOW_PROJECT_BURNING_CRUSADE_CLASSIC)
+        or (buildNumber >= 20000 and buildNumber < 30000))
+Compat.IS_CLASSIC_ERA = (not Compat.IS_FOREVER and not Compat.IS_RETAIL and not Compat.IS_MOP and not Compat.IS_TBC)
+
+Compat.SEASON_ID = (C_Seasons and C_Seasons.GetActiveSeason and C_Seasons.GetActiveSeason()) or 0
+local sodEnum = Enum and Enum.SeasonID and Enum.SeasonID.SeasonOfDiscovery
+Compat.IS_SOD = Compat.IS_CLASSIC_ERA and ((sodEnum ~= nil and Compat.SEASON_ID == sodEnum) or Compat.SEASON_ID == 2)
+Compat.IS_HARDCORE = (C_GameRules and C_GameRules.IsHardcoreActive and C_GameRules.IsHardcoreActive() == true) or false
+
+Compat.HAS_MODERN_SPECS = Compat.IS_RETAIL or Compat.IS_MOP
+Compat.HAS_RANGED_SLOT = Compat.IS_FOREVER or Compat.IS_CLASSIC_ERA or Compat.IS_TBC
+Compat.USES_COMBAT_RATINGS = Compat.IS_TBC or Compat.IS_MOP or Compat.IS_RETAIL
+
+Compat.FLAVOR = Compat.IS_FOREVER and "forever"
+    or (Compat.IS_RETAIL and "retail"
+    or (Compat.IS_MOP and "mop"
+    or (Compat.IS_TBC and (Compat.IS_HARDCORE and "tbc_hardcore" or "tbc")
+    or (Compat.IS_SOD and "sod"
+    or (Compat.IS_HARDCORE and "classic_hardcore" or "classic_era")))))
+
+Compat.MAX_LEVEL = (Compat.IS_FOREVER or Compat.IS_CLASSIC_ERA) and 60
+    or (Compat.IS_TBC and 70)
+    or (Compat.IS_MOP and 90)
+    or (GetMaxLevelForPlayerExpansion and GetMaxLevelForPlayerExpansion())
+    or (GetMaxPlayerLevel and GetMaxPlayerLevel())
+    or 90
 Compat.LOCALE = (GetLocale and GetLocale()) or "enUS"
 Compat.IS_ENGLISH = (Compat.LOCALE == "enUS" or Compat.LOCALE == "enGB")
 
@@ -165,27 +194,51 @@ end
 
 -- Class & Talent/Spec detection
 local TALENT_TAB_TO_SPEC = {
-    WARRIOR = { "arms", "fury", "protection" },
-    PALADIN = { "holy", "protection", "retribution" },
-    HUNTER  = { "beast_mastery", "marksmanship", "survival" },
-    ROGUE   = { "assassination", "combat", "subtlety" },
-    PRIEST  = { "discipline", "holy", "shadow" },
-    SHAMAN  = { "elemental", "enhancement", "restoration" },
-    MAGE    = { "arcane", "fire", "frost" },
-    WARLOCK = { "affliction", "demonology", "destruction" },
-    DRUID   = { "balance", "feral", "restoration" },
+    WARRIOR     = { "arms", "fury", "protection" },
+    PALADIN     = { "holy", "protection", "retribution" },
+    HUNTER      = { "beast_mastery", "marksmanship", "survival" },
+    ROGUE       = { "assassination", Compat.IS_RETAIL and "outlaw" or "combat", "subtlety" },
+    PRIEST      = { "discipline", "holy", "shadow" },
+    DEATHKNIGHT = { "blood", "frost", "unholy" },
+    SHAMAN      = { "elemental", "enhancement", "restoration" },
+    MAGE        = { "arcane", "fire", "frost" },
+    WARLOCK     = { "affliction", "demonology", "destruction" },
+    MONK        = { "brewmaster", "mistweaver", "windwalker" },
+    DRUID       = Compat.HAS_MODERN_SPECS and { "balance", "feral", "guardian", "restoration" } or { "balance", "feral", "restoration" },
+    DEMONHUNTER = { "havoc", "vengeance", "devourer" },
+    EVOKER      = { "devastation", "preservation", "augmentation" },
+}
+
+local RETAIL_SPEC_ID_TO_KEY = {
+    [71]   = "arms",          [72]   = "fury",          [73]   = "protection",
+    [65]   = "holy",          [66]   = "protection",    [70]   = "retribution",
+    [253]  = "beast_mastery", [254]  = "marksmanship",  [255]  = "survival",
+    [259]  = "assassination", [260]  = Compat.IS_RETAIL and "outlaw" or "combat", [261]  = "subtlety",
+    [256]  = "discipline",    [257]  = "holy",          [258]  = "shadow",
+    [250]  = "blood",         [251]  = "frost",         [252]  = "unholy",
+    [262]  = "elemental",     [263]  = "enhancement",   [264]  = "restoration",
+    [62]   = "arcane",        [63]   = "fire",          [64]   = "frost",
+    [265]  = "affliction",    [266]  = "demonology",    [267]  = "destruction",
+    [268]  = "brewmaster",    [270]  = "mistweaver",    [269]  = "windwalker",
+    [102]  = "balance",       [103]  = "feral",         [104]  = "guardian",    [105] = "restoration",
+    [577]  = "havoc",         [581]  = "vengeance",     [1480] = "devourer",
+    [1467] = "devastation",   [1468] = "preservation",  [1473] = "augmentation",
 }
 
 local DEFAULT_CLASS_SPEC = {
-    WARRIOR = "arms",
-    PALADIN = "retribution",
-    HUNTER  = "beast_mastery",
-    ROGUE   = "combat",
-    PRIEST  = "shadow",
-    SHAMAN  = "enhancement",
-    MAGE    = "frost",
-    WARLOCK = "affliction",
-    DRUID   = "feral",
+    WARRIOR     = "arms",
+    PALADIN     = "retribution",
+    HUNTER      = "beast_mastery",
+    ROGUE       = Compat.IS_RETAIL and "assassination" or "combat",
+    PRIEST      = "shadow",
+    DEATHKNIGHT = "frost",
+    SHAMAN      = "enhancement",
+    MAGE        = "frost",
+    WARLOCK     = "affliction",
+    MONK        = "windwalker",
+    DRUID       = "feral",
+    DEMONHUNTER = "havoc",
+    EVOKER      = "devastation",
 }
 
 function Compat.GetPlayerClass()
@@ -210,8 +263,16 @@ function Compat.DetectDefaultSpecKey(classFile)
     -- Retail / MoP+ GetSpecialization if present
     if GetSpecialization then
         local ok, idx = pcall(GetSpecialization)
-        if ok and type(idx) == "number" and idx >= 1 and tabs and tabs[idx] then
-            return tabs[idx]
+        if ok and type(idx) == "number" and idx >= 1 then
+            if GetSpecializationInfo then
+                local okId, specID = pcall(GetSpecializationInfo, idx)
+                if okId and type(specID) == "number" and RETAIL_SPEC_ID_TO_KEY[specID] then
+                    return RETAIL_SPEC_ID_TO_KEY[specID]
+                end
+            end
+            if tabs and tabs[idx] then
+                return tabs[idx]
+            end
         end
     end
 
@@ -266,30 +327,35 @@ local WEAP = {
     BOW      = 2,
     GUN      = 3,
     MACE_1H  = 4,
-    MACE_2H  = 5,
-    POLEARM  = 6,
-    SWORD_1H = 7,
-    SWORD_2H = 8,
-    STAFF    = 10,
-    FIST     = 13,
-    MISC     = 14,
-    DAGGER   = 15,
-    THROWN   = 16,
-    CROSSBOW = 18,
-    WAND     = 19,
-    FISHPOLE = 20,
+    MACE_2H   = 5,
+    POLEARM   = 6,
+    SWORD_1H  = 7,
+    SWORD_2H  = 8,
+    WARGLAIVE = 9,
+    STAFF     = 10,
+    FIST      = 13,
+    MISC      = 14,
+    DAGGER    = 15,
+    THROWN    = 16,
+    CROSSBOW  = 18,
+    WAND      = 19,
+    FISHPOLE  = 20,
 }
 
 local USABLE_WEAPONS = {
-    WARRIOR = { [0]=1,[1]=1,[2]=1,[3]=1,[4]=1,[5]=1,[6]=1,[7]=1,[8]=1,[10]=1,[13]=1,[14]=1,[15]=1,[16]=1,[18]=1 },
-    PALADIN = { [0]=1,[1]=1,[4]=1,[5]=1,[6]=1,[7]=1,[8]=1,[14]=1 },
-    HUNTER  = { [0]=1,[1]=1,[2]=1,[3]=1,[6]=1,[7]=1,[8]=1,[10]=1,[13]=1,[14]=1,[15]=1,[16]=1,[18]=1 },
-    ROGUE   = { [2]=1,[3]=1,[4]=1,[7]=1,[13]=1,[14]=1,[15]=1,[16]=1,[18]=1 },
-    PRIEST  = { [4]=1,[10]=1,[14]=1,[15]=1,[19]=1 },
-    SHAMAN  = { [0]=1,[1]=1,[4]=1,[5]=1,[10]=1,[13]=1,[14]=1,[15]=1 },
-    MAGE    = { [7]=1,[10]=1,[14]=1,[15]=1,[19]=1 },
-    WARLOCK = { [7]=1,[10]=1,[14]=1,[15]=1,[19]=1 },
-    DRUID   = { [4]=1,[5]=1,[6]=1,[10]=1,[13]=1,[14]=1,[15]=1 },
+    WARRIOR     = { [0]=1,[1]=1,[2]=1,[3]=1,[4]=1,[5]=1,[6]=1,[7]=1,[8]=1,[10]=1,[13]=1,[14]=1,[15]=1,[16]=1,[18]=1 },
+    PALADIN     = { [0]=1,[1]=1,[4]=1,[5]=1,[6]=1,[7]=1,[8]=1,[14]=1 },
+    HUNTER      = { [0]=1,[1]=1,[2]=1,[3]=1,[6]=1,[7]=1,[8]=1,[10]=1,[13]=1,[14]=1,[15]=1,[16]=1,[18]=1 },
+    ROGUE       = { [0]=(Compat.IS_RETAIL or Compat.IS_MOP) and 1 or nil,[2]=1,[3]=1,[4]=1,[7]=1,[13]=1,[14]=1,[15]=1,[16]=1,[18]=1 },
+    PRIEST      = { [4]=1,[10]=1,[14]=1,[15]=1,[19]=1 },
+    DEATHKNIGHT = { [0]=1,[1]=1,[4]=1,[5]=1,[6]=1,[7]=1,[8]=1,[14]=1 },
+    SHAMAN      = { [0]=1,[1]=1,[4]=1,[5]=1,[10]=1,[13]=1,[14]=1,[15]=1 },
+    MAGE        = { [7]=1,[10]=1,[14]=1,[15]=1,[19]=1 },
+    WARLOCK     = { [7]=1,[10]=1,[14]=1,[15]=1,[19]=1 },
+    MONK        = { [0]=1,[4]=1,[6]=1,[7]=1,[10]=1,[13]=1,[14]=1 },
+    DRUID       = { [4]=1,[5]=1,[6]=1,[10]=1,[13]=1,[14]=1,[15]=1 },
+    DEMONHUNTER = { [0]=1,[7]=1,[9]=1,[13]=1,[14]=1 },
+    EVOKER      = { [0]=1,[1]=1,[4]=1,[5]=1,[7]=1,[8]=1,[10]=1,[13]=1,[14]=1,[15]=1 },
 }
 
 local SHIELD_CLASSES = { WARRIOR = true, PALADIN = true, SHAMAN = true }
@@ -301,15 +367,19 @@ local RELIC_CLASS = {
 }
 
 local MAX_ARMOR_TIER = {
-    MAGE    = ARMOR_CLOTH,
-    PRIEST  = ARMOR_CLOTH,
-    WARLOCK = ARMOR_CLOTH,
-    ROGUE   = ARMOR_LEATHER,
-    DRUID   = ARMOR_LEATHER,
-    HUNTER  = ARMOR_MAIL,
-    SHAMAN  = ARMOR_MAIL,
-    WARRIOR = ARMOR_PLATE,
-    PALADIN = ARMOR_PLATE,
+    MAGE        = ARMOR_CLOTH,
+    PRIEST      = ARMOR_CLOTH,
+    WARLOCK     = ARMOR_CLOTH,
+    ROGUE       = ARMOR_LEATHER,
+    MONK        = ARMOR_LEATHER,
+    DRUID       = ARMOR_LEATHER,
+    DEMONHUNTER = ARMOR_LEATHER,
+    HUNTER      = ARMOR_MAIL,
+    SHAMAN      = ARMOR_MAIL,
+    EVOKER      = ARMOR_MAIL,
+    WARRIOR     = ARMOR_PLATE,
+    PALADIN     = ARMOR_PLATE,
+    DEATHKNIGHT = ARMOR_PLATE,
 }
 
 function Compat.CanClassUseItem(classFile, level, classID, subClassID, equipLoc)
@@ -320,6 +390,9 @@ function Compat.CanClassUseItem(classFile, level, classID, subClassID, equipLoc)
         or equipLoc == "INVTYPE_BODY"
         or equipLoc == "INVTYPE_TABARD"
         or equipLoc == "INVTYPE_AMMO" then
+        return false, "Non-combat slot"
+    end
+    if not Compat.HAS_RANGED_SLOT and equipLoc == "INVTYPE_RELIC" then
         return false, "Non-combat slot"
     end
     if classID ~= CLASS_ITEM_ARMOR and classID ~= CLASS_ITEM_WEAPON then
@@ -338,6 +411,9 @@ function Compat.CanClassUseItem(classFile, level, classID, subClassID, equipLoc)
             return false, "Shield"
         end
         if RELIC_CLASS[subClassID] then
+            if not Compat.HAS_RANGED_SLOT then
+                return false, "Non-combat slot"
+            end
             if RELIC_CLASS[subClassID] == classFile then
                 return true, nil
             end
@@ -349,7 +425,21 @@ function Compat.CanClassUseItem(classFile, level, classID, subClassID, equipLoc)
                 local names = { [1] = "Cloth", [2] = "Leather", [3] = "Mail", [4] = "Plate" }
                 return false, names[subClassID] or "Unusable"
             end
-            if (level or 1) < 40 then
+            if Compat.IS_RETAIL then
+                if subClassID < maxTier then
+                    return false, "Wrong Armor"
+                end
+            elseif Compat.IS_MOP then
+                if (level or 1) < 40 then
+                    if subClassID == ARMOR_PLATE then
+                        return false, "Level 40+ Plate"
+                    elseif subClassID == ARMOR_MAIL and (classFile == "HUNTER" or classFile == "SHAMAN") then
+                        return false, "Level 40+ Mail"
+                    end
+                elseif (level or 1) >= 50 and subClassID < maxTier then
+                    return false, "Wrong Armor"
+                end
+            elseif (level or 1) < 40 then
                 if subClassID == ARMOR_PLATE then
                     return false, "Level 40+ Plate"
                 elseif subClassID == ARMOR_MAIL and (classFile == "HUNTER" or classFile == "SHAMAN") then
@@ -373,6 +463,25 @@ function Compat.CanClassUseItem(classFile, level, classID, subClassID, equipLoc)
 end
 
 function Compat.CanClassDualWield(classFile, specKey)
+    if Compat.HAS_MODERN_SPECS then
+        if classFile == "ROGUE" or classFile == "DEMONHUNTER" then
+            return true
+        end
+        if classFile == "MONK" and (specKey == "windwalker" or specKey == "brewmaster") then
+            return true
+        end
+        if classFile == "DEATHKNIGHT" and specKey == "frost" then
+            return true
+        end
+        if classFile == "SHAMAN" and specKey == "enhancement" then
+            return true
+        end
+        if classFile == "WARRIOR" and specKey == "fury" then
+            return true
+        end
+        return false
+    end
+
     if classFile == "ROGUE" or classFile == "HUNTER" then
         return true
     end
@@ -385,27 +494,48 @@ function Compat.CanClassDualWield(classFile, specKey)
     return false
 end
 
+function Compat.CanDualWield2H(classFile, specKey)
+    return Compat.HAS_MODERN_SPECS and classFile == "WARRIOR" and specKey == "fury"
+end
+
 local SINGLE_SLOTS = {
-    INVTYPE_HEAD     = 1,
-    INVTYPE_NECK     = 2,
-    INVTYPE_SHOULDER = 3,
-    INVTYPE_CHEST    = 5,
-    INVTYPE_ROBE     = 5,
-    INVTYPE_WAIST    = 6,
-    INVTYPE_LEGS     = 7,
-    INVTYPE_FEET     = 8,
-    INVTYPE_WRIST    = 9,
-    INVTYPE_HAND     = 10,
-    INVTYPE_CLOAK    = 15,
-    INVTYPE_RANGED   = 18,
+    INVTYPE_HEAD        = 1,
+    INVTYPE_NECK        = 2,
+    INVTYPE_SHOULDER    = 3,
+    INVTYPE_CHEST       = 5,
+    INVTYPE_ROBE        = 5,
+    INVTYPE_WAIST       = 6,
+    INVTYPE_LEGS        = 7,
+    INVTYPE_FEET        = 8,
+    INVTYPE_WRIST       = 9,
+    INVTYPE_HAND        = 10,
+    INVTYPE_CLOAK       = 15,
+    INVTYPE_RANGED      = 18,
     INVTYPE_RANGEDRIGHT = 18,
-    INVTYPE_THROWN   = 18,
-    INVTYPE_RELIC    = 18,
+    INVTYPE_THROWN      = 18,
+    INVTYPE_RELIC       = 18,
 }
 
--- Returns slots array and comparison mode: "single", "pair", "2h", "1h_dw", "offhand"
-function Compat.GetCompareSlots(equipLoc, classFile, specKey)
+-- Returns slots array and comparison mode: "single", "pair", "2h", "2h_dw", "1h_dw", "offhand"
+function Compat.GetCompareSlots(equipLoc, classFile, specKey, subClassID)
     if not equipLoc or equipLoc == "" then return nil, nil end
+    if not Compat.HAS_RANGED_SLOT then
+        if equipLoc == "INVTYPE_RELIC" or equipLoc == "INVTYPE_THROWN" then
+            return nil, nil
+        elseif equipLoc == "INVTYPE_RANGED" then
+            return { 16, 17 }, "2h"
+        elseif equipLoc == "INVTYPE_RANGEDRIGHT" then
+            if subClassID == WEAP.WAND then
+                return { 16 }, "single"
+            end
+            return { 16, 17 }, "2h"
+        elseif equipLoc == "INVTYPE_2HWEAPON" then
+            if Compat.CanDualWield2H(classFile, specKey) then
+                return { 16, 17 }, "2h_dw"
+            end
+            return { 16, 17 }, "2h"
+        end
+    end
     if SINGLE_SLOTS[equipLoc] then
         return { SINGLE_SLOTS[equipLoc] }, "single"
     elseif equipLoc == "INVTYPE_FINGER" then
@@ -437,8 +567,10 @@ function Compat.GetClassColorHex(classFile)
     end
     local fallback = {
         WARRIOR = "c79c6e", PALADIN = "f58cba", HUNTER = "abd473",
-        ROGUE = "fff569", PRIEST = "ffffff", SHAMAN = "0070de",
-        MAGE = "3fc7eb", WARLOCK = "8788ee", DRUID = "ff7d0a",
+        ROGUE = "fff569", PRIEST = "ffffff", DEATHKNIGHT = "c41e3a",
+        SHAMAN = "0070de", MAGE = "3fc7eb", WARLOCK = "8788ee",
+        MONK = "00ff98", DRUID = "ff7d0a", DEMONHUNTER = "a330c9",
+        EVOKER = "33937f",
     }
     return fallback[classFile] or "ffffff"
 end

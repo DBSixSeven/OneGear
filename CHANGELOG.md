@@ -1,5 +1,13 @@
 # OneGear Changelog
 
+## 1.1.0
+- **Multi-Flavor Support:** OneGear now runs natively across **Retail (Midnight)**, **WoW Forever**, **Classic Era**, **Classic Hardcore**, **Classic Season of Discovery**, **Burning Crusade Anniversary**, and **Mists of Pandaria Classic** from one unified package.
+- **Retail (Midnight) & MoP Classic Support:** Added weights across all 13 Retail classes (40 specs incl. Demon Hunter Devourer & Evoker) and 11 MoP classes (34 specs incl. Death Knight & Monk), Mastery/Versatility/Leech/Avoidance/Speed/Socket parsing, Raidbots/Pawn import aliases, automatic active-spec tracking, Retail armor-tier checks, and Fury Titan's Grip 2H dual-wielding.
+- **Classic Era, Hardcore, SoD & TBC Anniversary:** Added flavor-specific weight & curated trinket tables (per-1% Classic Era vs. Level 70 Combat Ratings + gem sockets in TBC), SoD rune roles (*Mage Arcane Healer*, *Rogue Tank*, *Warlock Metamorphosis Tank*, *Shaman Enhancement Tank*, *Hunter Melee Survival*), and automatic **Hardcore** leveling survivability weighting.
+- **BetterBags & EllesmereUIBags Integration:** Added native upgrade arrows in **BetterBags** and **EllesmereUIBags** (grid, reagent bag, and bank), automatically anchoring cleanly opposite item-level text.
+- **Standalone Minimap Icon:** Added a draggable circular minimap button (compatible with Blizzard's minimap and minimap collectors like **EllesmereUIMinimap**), toggleable in **Arrows & UI** and Blizzard AddOn Settings across all 11 locales.
+- **Retail Proc & Tooltip Fixes:** Expanded proc heuristics for multi-paragraph stat procs, movement speed, absorb/damage procs, and variable combat-buff trinkets, while skipping non-combat items like Tabards and Shirts in `/og diag`.
+
 ## 1.0.5
 - **Full Multi-Language Support (All 11 WoW Forever Locales):** OneGear's tooltips, options window, Blizzard Settings panel, Character Window button, and chat alerts are now translated into **English**, **German (`deDE`)**, **French (`frFR`)**, **Spanish (`esES`/`esMX`)**, **Portuguese (`ptBR`)**, **Italian (`itIT`)**, **Russian (`ruRU`)**, **Korean (`koKR`)**, **Simplified Chinese (`zhCN`)**, and **Traditional Chinese (`zhTW`)**.
 - **Language-Independent Gear & Effect Scoring:** Added localized stat/tooltip recognition, European decimal-comma handling (e.g. `53,9` DPS), locale-safe curated item overrides, and an item-ID effect database so trinkets, procs, on-use items, and set bonuses score accurately in every WoW client language.

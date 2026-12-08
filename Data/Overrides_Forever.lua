@@ -3,6 +3,7 @@
 -- Each entry includes an optional tooltip `fingerprint` so OneGear automatically
 -- detects Forever patch changes and falls back to live heuristics if outdated.
 local _, OG = ...
+if not (OG.Compat and OG.Compat.IS_FOREVER) then return end
 
 OG.Data = OG.Data or {}
 OG.Data.Overrides = {

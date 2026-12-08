@@ -78,7 +78,7 @@ local function resolveOverrideEntry(override, scale)
     return override
 end
 
-local function scoreSingleEffect(eff, scale, config)
+local function scoreSingleEffect(eff, scale, config, parsed)
     local w = scale.weights
     local burstMult = config.burstMultiplier or 1.25
     local defaultPPM = config.defaultPPM or 1.5
@@ -158,6 +158,21 @@ local function scoreSingleEffect(eff, scale, config)
         local hps = avgHeal * (ppm / 60)
         local score = hps * procHpsW
         return score, string.format("Proc heal ~%.0f @ %.1f PPM (%.1f HPS) -> +%.1f", avgHeal, ppm, hps, score)
+    elseif kind == "proc_absorb" then
+        local avgAbs = eff.absorb or 0
+        local ppm = (eff.ppm and eff.ppm > 0) and eff.ppm
+            or (eff.procChance and math.max(0.3, math.min(6.0, eff.procChance * 22)) or defaultPPM)
+        local hps = avgAbs * (ppm / 60)
+        local score = hps * procHpsW
+        return score, string.format("Proc absorb ~%.0f @ %.1f PPM (%.1f HPS) -> +%.1f", avgAbs, ppm, hps, score)
+    elseif kind == "proc_generic_stat" then
+        local ilvl = (parsed and parsed.itemLevel) or 100
+        local estStat = math.max(10, ilvl * 1.1)
+        local primaryW = math.max(w.Strength or 0, w.Agility or 0, w.Intellect or 0, 1.0)
+        local ppm = eff.lowChance and (defaultPPM * 0.7) or defaultPPM
+        local uptime = math.min(0.60, ((eff.duration or 20) * ppm) / 60)
+        local score = estStat * primaryW * uptime * 0.65
+        return score, string.format("Proc combat buff (~%.0f%% up) -> +%.1f", uptime * 100, score)
     elseif kind == "proc_mana" then
         local avgMana = ((eff.manaMin or 0) + (eff.manaMax or eff.manaMin or 0)) / 2
         local ppm = (eff.ppm and eff.ppm > 0) and eff.ppm
@@ -285,7 +300,7 @@ function Heuristics.EvaluateEffects(parsed, scale, config, userOverrides)
 
     if not skipHeuristics then
         for _, eff in ipairs(parsed.effects or {}) do
-            local s, note = scoreSingleEffect(eff, scale, config)
+            local s, note = scoreSingleEffect(eff, scale, config, parsed)
             total = total + s
             if note and s ~= 0 then
                 table.insert(breakdown, note)

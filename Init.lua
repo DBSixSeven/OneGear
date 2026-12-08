@@ -6,6 +6,7 @@ local UpgradeArrows = OG.UpgradeArrows
 local VersionCheck = OG.VersionCheck
 local UI = OG.UI
 local CharacterButton = OG.CharacterButton
+local MinimapButton = OG.MinimapButton
 local BlizzardSettings = OG.BlizzardSettings
 
 local DEFAULTS_DB = {
@@ -35,7 +36,9 @@ f:RegisterEvent("ADDON_LOADED")
 f:RegisterEvent("PLAYER_LOGIN")
 f:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
 f:RegisterEvent("PLAYER_LEVEL_UP")
-f:RegisterEvent("CHARACTER_POINTS_CHANGED")
+pcall(f.RegisterEvent, f, "CHARACTER_POINTS_CHANGED")
+pcall(f.RegisterEvent, f, "PLAYER_SPECIALIZATION_CHANGED")
+pcall(f.RegisterEvent, f, "TRAIT_CONFIG_UPDATED")
 
 f:SetScript("OnEvent", function(_, event, arg1)
     if event == "ADDON_LOADED" and arg1 == ADDON_NAME then
@@ -60,6 +63,8 @@ f:SetScript("OnEvent", function(_, event, arg1)
             local defaultSpec = Compat.DetectDefaultSpecKey(classFile)
             local defKey = classFile .. ":" .. defaultSpec
             _G.OneGearCharDB.visibleScales[defKey] = true
+        elseif Compat.HAS_MODERN_SPECS and Engine.SyncToActiveSpec then
+            Engine.SyncToActiveSpec()
         end
 
         lastBand = Engine.GetBand()
@@ -73,6 +78,9 @@ f:SetScript("OnEvent", function(_, event, arg1)
         if CharacterButton and CharacterButton.Initialize then
             CharacterButton.Initialize()
         end
+        if MinimapButton and MinimapButton.Initialize then
+            MinimapButton.Initialize()
+        end
         if BlizzardSettings and BlizzardSettings.Initialize then
             BlizzardSettings.Initialize()
         end
@@ -82,7 +90,14 @@ f:SetScript("OnEvent", function(_, event, arg1)
         local activeName = vis[1] and vis[1].label or "Default"
         print(string.format("|cff66ccffOneGear v%s|r loaded (%s, %s). Type |cffffffff/og|r for options.",
             OG.VERSION, Compat.FLAVOR, activeName))
-    elseif event == "PLAYER_EQUIPMENT_CHANGED" or event == "CHARACTER_POINTS_CHANGED" then
+    elseif event == "PLAYER_SPECIALIZATION_CHANGED" then
+        if arg1 == nil or arg1 == "player" then
+            if Compat.HAS_MODERN_SPECS and Engine.SyncToActiveSpec then
+                Engine.SyncToActiveSpec()
+            end
+            Engine.InvalidateCache()
+        end
+    elseif event == "PLAYER_EQUIPMENT_CHANGED" or event == "CHARACTER_POINTS_CHANGED" or event == "TRAIT_CONFIG_UPDATED" then
         Engine.InvalidateCache()
     elseif event == "PLAYER_LEVEL_UP" then
         local newBand = Engine.GetBand()

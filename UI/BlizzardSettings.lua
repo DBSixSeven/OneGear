@@ -142,13 +142,21 @@ function BlizzardSettings.Initialize()
                 OG.CharacterButton.UpdatePosition()
             end
         end, false)
+    addCheck(panel, L["Show minimap icon"], 16, -292,
+        function() return Engine.GetConfig().showMinimapButton ~= false end,
+        function(v)
+            _G.OneGearDB.settings.showMinimapButton = v
+            if OG.MinimapButton and OG.MinimapButton.UpdateVisibility then
+                OG.MinimapButton.UpdateVisibility()
+            end
+        end, false)
 
-    addSlider(panel, L["Minimum Upgrade % for Arrow"], 0.0, 10.0, 0.5, 16, -300, 240,
+    addSlider(panel, L["Minimum Upgrade % for Arrow"], 0.0, 10.0, 0.5, 16, -324, 240,
         function() return Engine.GetConfig().minUpgradePercent or 0.5 end,
         function(v) _G.OneGearDB.settings.minUpgradePercent = v end,
         function(v) return string.format("%.1f%%", v) end, true)
 
-    addSlider(panel, L["Arrow Size"], 0.8, 1.6, 0.1, 16, -356, 240,
+    addSlider(panel, L["Arrow Size"], 0.8, 1.6, 0.1, 16, -380, 240,
         function() return Engine.GetConfig().arrowScale or 1.1 end,
         function(v) _G.OneGearDB.settings.arrowScale = v end,
         function(v) return string.format("x%.1f", v) end, true)

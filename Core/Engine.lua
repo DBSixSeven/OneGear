@@ -70,6 +70,9 @@ Engine.DEFAULT_SETTINGS = {
     -- Interface & Character Button
     uiTheme = "dusk",
     charButtonPosition = "auto",
+    showMinimapButton = true,
+    minimapAngle = 220,
+    autoFollowSpec = true,
 }
 
 function Engine.GetConfig()
@@ -80,13 +83,42 @@ function Engine.GetConfig()
     return Engine.DEFAULT_SETTINGS
 end
 
-Engine.LEVEL_BANDS = {
-    { key = "lvl_1_19",  minLvl = 1,  maxLvl = 19, label = "Lvl 1-19",  shortLabel = "1-19" },
-    { key = "lvl_20_39", minLvl = 20, maxLvl = 39, label = "Lvl 20-39", shortLabel = "20-39" },
-    { key = "lvl_40_49", minLvl = 40, maxLvl = 49, label = "Lvl 40-49", shortLabel = "40-49" },
-    { key = "lvl_50_59", minLvl = 50, maxLvl = 59, label = "Lvl 50-59", shortLabel = "50-59" },
-    { key = "max",       minLvl = 60, maxLvl = 99, label = "Level 60",  shortLabel = "60" },
-}
+local function buildLevelBands()
+    if Compat.IS_RETAIL then
+        return {
+            { key = "lvl_1_19",  minLvl = 1,  maxLvl = 29, label = "Lvl 1-29",  shortLabel = "1-29" },
+            { key = "lvl_20_39", minLvl = 30, maxLvl = 59, label = "Lvl 30-59", shortLabel = "30-59" },
+            { key = "lvl_40_49", minLvl = 60, maxLvl = 69, label = "Lvl 60-69", shortLabel = "60-69" },
+            { key = "lvl_50_59", minLvl = 70, maxLvl = 99, label = "Lvl 70+",   shortLabel = "70+" },
+            { key = "max",       minLvl = Compat.MAX_LEVEL, maxLvl = 200, label = "Level " .. tostring(Compat.MAX_LEVEL), shortLabel = tostring(Compat.MAX_LEVEL) },
+        }
+    elseif Compat.IS_MOP then
+        return {
+            { key = "lvl_1_19",  minLvl = 1,  maxLvl = 39, label = "Lvl 1-39",  shortLabel = "1-39" },
+            { key = "lvl_20_39", minLvl = 40, maxLvl = 59, label = "Lvl 40-59", shortLabel = "40-59" },
+            { key = "lvl_40_49", minLvl = 60, maxLvl = 79, label = "Lvl 60-79", shortLabel = "60-79" },
+            { key = "lvl_50_59", minLvl = 80, maxLvl = 89, label = "Lvl 80-89", shortLabel = "80-89" },
+            { key = "max",       minLvl = 90, maxLvl = 99, label = "Level 90",  shortLabel = "90" },
+        }
+    elseif Compat.IS_TBC then
+        return {
+            { key = "lvl_1_19",  minLvl = 1,  maxLvl = 19, label = "Lvl 1-19",  shortLabel = "1-19" },
+            { key = "lvl_20_39", minLvl = 20, maxLvl = 39, label = "Lvl 20-39", shortLabel = "20-39" },
+            { key = "lvl_40_49", minLvl = 40, maxLvl = 57, label = "Lvl 40-57", shortLabel = "40-57" },
+            { key = "lvl_50_59", minLvl = 58, maxLvl = 69, label = "Lvl 58-69", shortLabel = "58-69" },
+            { key = "max",       minLvl = 70, maxLvl = 99, label = "Level 70",  shortLabel = "70" },
+        }
+    end
+    return {
+        { key = "lvl_1_19",  minLvl = 1,  maxLvl = 19, label = "Lvl 1-19",  shortLabel = "1-19" },
+        { key = "lvl_20_39", minLvl = 20, maxLvl = 39, label = "Lvl 20-39", shortLabel = "20-39" },
+        { key = "lvl_40_49", minLvl = 40, maxLvl = 49, label = "Lvl 40-49", shortLabel = "40-49" },
+        { key = "lvl_50_59", minLvl = 50, maxLvl = 59, label = "Lvl 50-59", shortLabel = "50-59" },
+        { key = "max",       minLvl = 60, maxLvl = 99, label = "Level 60",  shortLabel = "60" },
+    }
+end
+
+Engine.LEVEL_BANDS = buildLevelBands()
 
 local BAND_BY_KEY = {}
 for _, b in ipairs(Engine.LEVEL_BANDS) do
@@ -96,6 +128,22 @@ end
 function Engine.GetBand(level)
     local lvl = tonumber(level) or Compat.GetPlayerLevel()
     if lvl >= Compat.MAX_LEVEL then return "max" end
+    if Compat.IS_RETAIL then
+        if lvl >= 70 then return "lvl_50_59" end
+        if lvl >= 60 then return "lvl_40_49" end
+        if lvl >= 30 then return "lvl_20_39" end
+        return "lvl_1_19"
+    elseif Compat.IS_MOP then
+        if lvl >= 80 then return "lvl_50_59" end
+        if lvl >= 60 then return "lvl_40_49" end
+        if lvl >= 40 then return "lvl_20_39" end
+        return "lvl_1_19"
+    elseif Compat.IS_TBC then
+        if lvl >= 58 then return "lvl_50_59" end
+        if lvl >= 40 then return "lvl_40_49" end
+        if lvl >= 20 then return "lvl_20_39" end
+        return "lvl_1_19"
+    end
     if lvl >= 50 then return "lvl_50_59" end
     if lvl >= 40 then return "lvl_40_49" end
     if lvl >= 20 then return "lvl_20_39" end
@@ -103,7 +151,12 @@ function Engine.GetBand(level)
 end
 
 function Engine.GetBandLabel(bandKey)
-    local b = BAND_BY_KEY[bandKey or Engine.GetBand()]
+    local key = bandKey or Engine.GetBand()
+    local b = BAND_BY_KEY[key]
+    if key == "max" and Compat.MAX_LEVEL ~= 60 then
+        local L = OG.L
+        return string.format((L and L["Level %d"]) or "Level %d", Compat.MAX_LEVEL)
+    end
     local lbl = b and b.label or "Level 60"
     return (OG.L and OG.L[lbl]) or lbl
 end
@@ -177,6 +230,8 @@ local function resolveSpecWeightsForBand(spec, band)
     if out.ExpertiseRating then out.ExpertiseRating = round4(out.ExpertiseRating * c.exp) end
     if out.CritRating then out.CritRating = round4(out.CritRating * c.crit) end
     if out.HasteRating then out.HasteRating = round4(out.HasteRating * c.haste) end
+    if out.MasteryRating then out.MasteryRating = round4(out.MasteryRating * c.crit) end
+    if out.Versatility then out.Versatility = round4(out.Versatility * c.crit) end
     if out.ArmorPenetration then out.ArmorPenetration = round4(out.ArmorPenetration * c.pen) end
     if out.SpellPenetration then out.SpellPenetration = round4(out.SpellPenetration * c.pen) end
 
@@ -199,8 +254,18 @@ local function resolveSpecWeightsForBand(spec, band)
     if base.Mana and base.Mana > 0 then out.Mana = round4(base.Mana * c.mana) end
     if base.Spirit and base.Spirit > 0 then
         out.Spirit = round4(base.Spirit * c.spirit)
-    elseif c.soloSpiritFloor > 0 then
+    elseif not Compat.IS_RETAIL and c.soloSpiritFloor > 0 then
         out.Spirit = c.soloSpiritFloor
+    end
+
+    if Compat.IS_HARDCORE then
+        out.Stamina = round4((out.Stamina or 0.5) * 1.45)
+        out.Armor   = round4((out.Armor or 0.01) * 1.35)
+        out.Health  = round4((out.Health or 0.04) * 1.45)
+        out.Hp5     = round4((out.Hp5 or 0.08) * 1.40)
+        if out.AllResist then
+            out.AllResist = round4(out.AllResist * 1.35)
+        end
     end
 
     derivedBandCache[cacheKey] = out
@@ -298,6 +363,37 @@ function Engine.GetVisibleScales()
 
     return visible
 end
+
+function Engine.SyncToActiveSpec()
+    if not Compat.HAS_MODERN_SPECS then return false end
+    local charDB = _G.OneGearCharDB
+    if not (charDB and charDB.visibleScales) then return false end
+    local cfg = Engine.GetConfig()
+    if cfg.autoFollowSpec == false then return false end
+
+    local classFile = select(1, Compat.GetPlayerClass())
+    local specKey = Compat.DetectDefaultSpecKey(classFile)
+    if not specKey then return false end
+    local targetKey = classFile .. ":" .. specKey
+
+    local changed = false
+    local builtInPrefix = classFile .. ":"
+    for k, v in pairs(charDB.visibleScales) do
+        if v and k:sub(1, #builtInPrefix) == builtInPrefix and k ~= targetKey then
+            charDB.visibleScales[k] = nil
+            changed = true
+        end
+    end
+    if not charDB.visibleScales[targetKey] then
+        charDB.visibleScales[targetKey] = true
+        changed = true
+    end
+    if changed then
+        Engine.InvalidateCache()
+    end
+    return changed
+end
+Engine.SyncToActiveRetailSpec = Engine.SyncToActiveSpec
 
 -- Custom scale CRUD for the Weight Builder UI
 local function makeUniqueCustomKey(label)
@@ -456,7 +552,7 @@ local function scoreItemStandalone(parsed, scale, config, userOverrides)
 end
 
 local function computeComparison(parsed, scale, config, userOverrides, eqSnap, isEquippedInspect)
-    local slots, mode = Compat.GetCompareSlots(parsed.equipLoc, scale.class, scale.key)
+    local slots, mode = Compat.GetCompareSlots(parsed.equipLoc, scale.class, scale.key, parsed.subClassID)
     if not slots then
         return 0, {}, false, nil
     end
@@ -497,6 +593,18 @@ local function computeComparison(parsed, scale, config, userOverrides, eqSnap, i
         if mh then sum = sum + scoreItemStandalone(mh, scale, config, userOverrides); table.insert(rep, mh) end
         if oh then sum = sum + scoreItemStandalone(oh, scale, config, userOverrides); table.insert(rep, oh) end
         return sum, rep, false, nil
+    elseif mode == "2h_dw" then
+        local mh = eqSnap.bySlot[16]
+        local oh = eqSnap.bySlot[17]
+        if not mh then return 0, {}, false, "Empty MH" end
+        if not oh then return 0, {}, false, "Empty OH" end
+        local s1 = scoreItemStandalone(mh, scale, config, userOverrides)
+        local s2 = scoreItemStandalone(oh, scale, config, userOverrides)
+        if s1 <= s2 then
+            return s1, { mh }, false, nil
+        else
+            return s2, { oh }, false, nil
+        end
     elseif mode == "1h_dw" then
         local mh = eqSnap.bySlot[16]
         local oh = eqSnap.bySlot[17]
@@ -558,7 +666,7 @@ function Engine.EvaluateItem(itemLink, tooltipData, isEquippedInspect, tooltipFr
         or parsed.equipLoc == "INVTYPE_NON_EQUIP_IGNORE" then
         return nil
     end
-    if not Compat.GetCompareSlots(parsed.equipLoc, classFile) then
+    if not Compat.GetCompareSlots(parsed.equipLoc, classFile, nil, parsed.subClassID) then
         return nil
     end
 
@@ -668,7 +776,7 @@ function Engine.IsItemLinkUpgrade(itemLink, checkPlayerLevel, tooltipData)
     end
 
     local classFile = select(1, Compat.GetPlayerClass())
-    if not Compat.GetCompareSlots(invType, classFile) then
+    if not Compat.GetCompareSlots(invType, classFile, nil, subClassID) then
         return false
     end
     local level = Compat.GetPlayerLevel()
@@ -725,6 +833,20 @@ local PAWN_STAT_ALIAS = {
     SpellHasteRating = "HasteRating",
     MeleeHasteRating = "HasteRating",
     ExpertiseRating = "ExpertiseRating",
+    MasteryRating = "MasteryRating",
+    Mastery = "MasteryRating",
+    Versatility = "Versatility",
+    Leech = "Leech",
+    Lifesteal = "Leech",
+    Avoidance = "Avoidance",
+    Speed = "Speed",
+    MovementSpeed = "Speed",
+    Socket = "Socket",
+    PrismaticSocket = "Socket",
+    RedSocket = "Socket",
+    YellowSocket = "Socket",
+    BlueSocket = "Socket",
+    MetaSocket = "Socket",
     SpellDamage = "SpellDamage",
     SpellPower = "SpellDamage",
     Healing = "Healing",
@@ -772,6 +894,7 @@ local PAWN_IGNORED_META = {
     IsSword = true, Is2HSword = true, IsDagger = true, IsFist = true,
     IsPolearm = true, IsStaff = true, IsBow = true, IsGun = true,
     IsCrossbow = true, IsWand = true, IsThrown = true, IsShield = true,
+    IsWarglaive = true,
     IsOffHand = true, IsFrill = true, IsLibram = true, IsIdol = true, IsTotem = true,
 }
 
