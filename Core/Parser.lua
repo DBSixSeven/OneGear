@@ -1,8 +1,26 @@
+---@type string, OneGearAddon
 local _, OG = ...
 local Compat = OG.Compat
 
+local pairs = pairs
+local ipairs = ipairs
+local tonumber = tonumber
+local tostring = tostring
+local type = type
+local math_max = math.max
+local math_floor = math.floor
+local table_insert = table.insert
+local table_concat = table.concat
+local wipe = _G.wipe or function(t)
+    for k in pairs(t) do
+        t[k] = nil
+    end
+end
+
 local Parser = {}
 OG.Parser = Parser
+
+local apiStatScratch = {}
 
 local PHYSICAL_CRIT_CLASSES = { WARRIOR = true, ROGUE = true, HUNTER = true, PALADIN = true, DRUID = true, SHAMAN = true }
 local SPELL_CRIT_CLASSES    = { MAGE = true, PRIEST = true, WARLOCK = true, PALADIN = true, DRUID = true, SHAMAN = true }
@@ -232,7 +250,8 @@ local function buildTriggerList(globalVal, englishFallback)
         local clean = s:gsub("%s+$", ""):gsub("[:：]$", ""):gsub("%s+$", "")
         if clean ~= "" and not seen[clean] then
             seen[clean] = true
-            table.insert(out, clean)
+            local low = clean:lower()
+            table_insert(out, { lower = low, len = #low })
         end
     end
     add(globalVal)
@@ -247,10 +266,10 @@ local TRIGGERS_COH = buildTriggerList(_G.ITEM_SPELL_TRIGGER_ONPROC, "Chance on h
 local function matchTriggerPrefix(line, triggers)
     if type(line) ~= "string" or line == "" then return nil end
     local low = line:lower()
-    for _, trig in ipairs(triggers) do
-        local tLow = trig:lower()
-        local n = #tLow
-        if low:sub(1, n) == tLow then
+    for i = 1, #triggers do
+        local trig = triggers[i]
+        local n = trig.len
+        if low:sub(1, n) == trig.lower then
             local rest = line:sub(n + 1)
             local colonBody = rest:match("^%s*:%s*(.+)$") or rest:match("^%s*：%s*(.+)$")
             if colonBody then
@@ -1010,7 +1029,7 @@ local function matchRestoreAmount(body, duration)
     if everySec and duration then
         local interval = tonumber(everySec)
         if interval and interval > 0 and duration >= interval then
-            local ticks = math.max(1, math.floor((duration / interval) + 0.0001))
+            local ticks = math_max(1, math_floor((duration / interval) + 0.0001))
             rMin = rMin * ticks
             rMax = rMax * ticks
         end
@@ -1099,15 +1118,16 @@ end
 
 -- Parse a Chance on hit: or proc/reactive Equip: line
 local function parseProcEffect(prefix, body, effects)
+    local low = body:lower()
     local chancePct = body:match("(%d+%.?%d*)%%%s+[Cc]hance")
     local procChance = chancePct and (tonumber(chancePct) / 100) or nil
     local duration = parseDurationSeconds(body)
     local stacks = tonumber(body:match("stacking up to (%d+)") or body:match("stacks up to (%d+)"))
 
     -- 1. Extra attack proc ("gain 1 extra attack" / "additional attack")
-    if body:lower():find("extra attack") or body:lower():find("additional attack") then
+    if low:find("extra attack") or low:find("additional attack") then
         local count = tonumber(body:match("(%d+)%s+extra") or body:match("(%d+)%s+additional")) or 1
-        table.insert(effects, {
+        table_insert(effects, {
             kind = "proc_extra_attack",
             rawText = prefix .. body,
             extraAttack = count,
@@ -1117,14 +1137,14 @@ local function parseProcEffect(prefix, body, effects)
     end
 
     -- 2. Reactive thorns ("When struck ... inflicts/deals X damage")
-    if body:lower():find("when struck") or body:lower():find("strikes you") or body:lower():find("hits you") then
+    if low:find("when struck") or low:find("strikes you") or low:find("hits you") then
         local tMin, tMax = body:match("(%d[%d,]*)%s+to%s+(%d[%d,]*)%s+[%a%s]*damage")
         if not tMin then
             tMin = body:match("(%d[%d,]*)%s+[%a%s]*damage")
             tMax = tMin
         end
         if tMin then
-            table.insert(effects, {
+            table_insert(effects, {
                 kind = "proc_thorns",
                 rawText = prefix .. body,
                 thornsDmg = (parseNumber(tMin) + parseNumber(tMax or tMin)) / 2,
@@ -1138,7 +1158,7 @@ local function parseProcEffect(prefix, body, effects)
     if duration or body:find("[Ii]ncreases") or body:find("[Gg]rants") or body:find("[Gg]ain") or body:find("%+") then
         local procStats, ok = extractStatsFromPhrase(body)
         if ok then
-            table.insert(effects, {
+            table_insert(effects, {
                 kind = "proc_stat",
                 rawText = prefix .. body,
                 stats = procStats,
@@ -1154,7 +1174,7 @@ local function parseProcEffect(prefix, body, effects)
     local lifeSteal = body:match("[Ss]teals%s+(%d[%d,]*)%s+life")
     if lifeSteal then
         local v = parseNumber(lifeSteal)
-        table.insert(effects, {
+        table_insert(effects, {
             kind = "proc_lifesteal",
             rawText = prefix .. body,
             damageMin = v, damageMax = v,
@@ -1175,7 +1195,7 @@ local function parseProcEffect(prefix, body, effects)
         dMax = dMin
     end
     if dMin then
-        table.insert(effects, {
+        table_insert(effects, {
             kind = "proc_damage",
             rawText = prefix .. body,
             damageMin = parseNumber(dMin),
@@ -1189,7 +1209,7 @@ local function parseProcEffect(prefix, body, effects)
     local pAbs = body:match("[Aa]bsorb[sing]*%s+up%s+to%s+(%d[%d,]*)%s+[%a%s]*damage")
         or body:match("[Aa]bsorb[sing]*%s+(%d[%d,]*)%s+[%a%s]*damage")
     if pAbs then
-        table.insert(effects, {
+        table_insert(effects, {
             kind = "proc_absorb",
             rawText = prefix .. body,
             absorb = parseNumber(pAbs),
@@ -1224,15 +1244,14 @@ local function parseProcEffect(prefix, body, effects)
             eff.healMin = rMin
             eff.healMax = rMax or rMin
         end
-        table.insert(effects, eff)
+        table_insert(effects, eff)
         return true
     end
 
     -- 6. Unnumbered variable combat buff proc (e.g. Retail random-spirit / combat-capabilities procs)
-    local low = body:lower()
     if low:find("combat capabilities")
         or (low:find("random") and (low:find("spirit") or low:find("blessing") or low:find("boon") or low:find("power"))) then
-        table.insert(effects, {
+        table_insert(effects, {
             kind = "proc_generic_stat",
             rawText = prefix .. body,
             duration = duration or 20,
@@ -1245,7 +1264,12 @@ local function parseProcEffect(prefix, body, effects)
     return false
 end
 
--- Helper to classify a single effect or stat string (reused for set bonus text)
+---Classify a single effect or stat string (reused for set bonus text).
+---@param text string
+---@param outStats table<string, number>
+---@param outEffects OneGearEffect[]
+---@param outUnparsed string[]
+---@param classFile? string
 function Parser.ParseEffectText(text, outStats, outEffects, outUnparsed, classFile)
     text = cleanText(text)
     if text == "" then return end
@@ -1390,6 +1414,11 @@ local RANGED_EQUIP_LOCS = {
     INVTYPE_THROWN = true,
 }
 
+---@param itemLink string
+---@param tooltipData? table
+---@param classFile? string
+---@param tooltipFrame? table
+---@return OneGearParsedItem?
 function Parser.ParseItem(itemLink, tooltipData, classFile, tooltipFrame)
     if not itemLink then return nil end
     local itemID, _, _, invType, _, classID, subClassID = Compat.GetItemInfoInstant(itemLink)
@@ -1430,10 +1459,10 @@ function Parser.ParseItem(itemLink, tooltipData, classFile, tooltipFrame)
     local rawLowerParts = {}
     for _, l in ipairs(lines) do
         if l.left and l.left ~= "" then
-            table.insert(rawLowerParts, l.left:lower())
+            table_insert(rawLowerParts, l.left:lower())
         end
     end
-    parsed.rawTextLower = table.concat(rawLowerParts, "\n")
+    parsed.rawTextLower = table_concat(rawLowerParts, "\n")
 
     local isRanged = RANGED_EQUIP_LOCS[equipLoc] == true
     local skipNextCooldownLine = false
@@ -1589,7 +1618,8 @@ function Parser.ParseItem(itemLink, tooltipData, classFile, tooltipFrame)
     end
 
     -- Supplement only missing stats from C_Item.GetItemStats (never overwrite parsed tooltip values)
-    local apiStats = Compat.GetItemStats(itemLink)
+    wipe(apiStatScratch)
+    local apiStats = Compat.GetItemStats(itemLink, apiStatScratch)
     local hadApiStats = false
     if type(apiStats) == "table" then
         for apiKey, val in pairs(apiStats) do

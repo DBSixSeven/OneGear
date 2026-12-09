@@ -1,5 +1,11 @@
 # OneGear Changelog
 
+## 1.1.2
+- **Taint-Free Bag & Tooltip State:** Moved all internal upgrade-arrow and tooltip-render tracking off Blizzard, EllesmereUIBags, and DaylightUI frames into weak-keyed tables (`__mode = "k"`), preventing secure `ItemButton` taint.
+- **Retail Midnight & Forever API Hardening:** Replaced deprecated Blizzard XML templates (`InterfaceOptionsCheckButtonTemplate`, `OptionsSliderTemplate`) in Blizzard AddOn Settings with `UICheckButtonTemplate` and custom-rendered sliders, added `Compat.SafeText` secret-value guards on `CHAT_MSG_ADDON` version broadcasts, fixed `PLAYER_LEVEL_UP` level-bracket detection, and skipped redundant `tooltip:Show()` calls under `TooltipDataProcessor`.
+- **Bag & Tooltip Performance Optimization:** Added a fast-path `Compat.IsCombatGearLink` check to skip `C_TooltipInfo` C-API queries on consumables/reagents/junk, localized hot Lua stdlib and WoW `C_*` API upvalues across all modules, pre-allocated static slot tables, added bounded parse/evaluation caches (`600` entries), and cached scale lookups.
+- **LuaLS / Ketho Type Annotations:** Added `.luarc.json` (`Lua 5.1` workspace config, excluded from releases and local deploys) and EmmyLua annotations across runtime modules.
+
 ## 1.1.1
 - **Streamlined Focus (WoW Forever & Retail Midnight Only):** Removed Classic Era, Classic Hardcore, Season of Discovery, Burning Crusade Anniversary, and Mists of Pandaria Classic weight tables and flavor branches (`## Interface: 120107, 120105, 16001`) to keep OneGear lean and focused on **WoW Forever** and **Retail (Midnight)**.
 

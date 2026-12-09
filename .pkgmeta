@@ -11,3 +11,4 @@ ignore:
   - .github
   - .gitignore
   - .pkgmeta
+  - .luarc.json

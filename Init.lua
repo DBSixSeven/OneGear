@@ -1,3 +1,4 @@
+---@type string, OneGearAddon
 local ADDON_NAME, OG = ...
 local Compat = OG.Compat
 local Engine = OG.Engine
@@ -8,6 +9,13 @@ local UI = OG.UI
 local CharacterButton = OG.CharacterButton
 local MinimapButton = OG.MinimapButton
 local BlizzardSettings = OG.BlizzardSettings
+
+local pairs = pairs
+local type = type
+local select = select
+local tonumber = tonumber
+local pcall = pcall
+local string_format = string.format
 
 local DEFAULTS_DB = {
     version = OG.VERSION,
@@ -40,8 +48,9 @@ pcall(f.RegisterEvent, f, "CHARACTER_POINTS_CHANGED")
 pcall(f.RegisterEvent, f, "PLAYER_SPECIALIZATION_CHANGED")
 pcall(f.RegisterEvent, f, "TRAIT_CONFIG_UPDATED")
 
-f:SetScript("OnEvent", function(_, event, arg1)
+f:SetScript("OnEvent", function(self, event, arg1)
     if event == "ADDON_LOADED" and arg1 == ADDON_NAME then
+        self:UnregisterEvent("ADDON_LOADED")
         _G.OneGearDB = _G.OneGearDB or {}
         _G.OneGearCharDB = _G.OneGearCharDB or {}
         local prevVersion = _G.OneGearDB.version
@@ -57,6 +66,7 @@ f:SetScript("OnEvent", function(_, event, arg1)
             _G.OneGearCharDB.visibleScales = {}
         end
     elseif event == "PLAYER_LOGIN" then
+        self:UnregisterEvent("PLAYER_LOGIN")
         local classFile = select(1, Compat.GetPlayerClass())
         if not _G.OneGearCharDB.initialized then
             _G.OneGearCharDB.initialized = true
@@ -88,7 +98,7 @@ f:SetScript("OnEvent", function(_, event, arg1)
 
         local vis = Engine.GetVisibleScales()
         local activeName = vis[1] and vis[1].label or "Default"
-        print(string.format("|cff66ccffOneGear v%s|r loaded (%s, %s). Type |cffffffff/og|r for options.",
+        print(string_format("|cff66ccffOneGear v%s|r loaded (%s, %s). Type |cffffffff/og|r for options.",
             OG.VERSION, Compat.FLAVOR, activeName))
     elseif event == "PLAYER_SPECIALIZATION_CHANGED" then
         if arg1 == nil or arg1 == "player" then
@@ -100,11 +110,12 @@ f:SetScript("OnEvent", function(_, event, arg1)
     elseif event == "PLAYER_EQUIPMENT_CHANGED" or event == "CHARACTER_POINTS_CHANGED" or event == "TRAIT_CONFIG_UPDATED" then
         Engine.InvalidateCache()
     elseif event == "PLAYER_LEVEL_UP" then
-        local newBand = Engine.GetBand()
+        -- PLAYER_LEVEL_UP passes the new level in arg1 before UnitLevel("player") updates
+        local newBand = Engine.GetBand(tonumber(arg1))
         if newBand ~= lastBand then
             lastBand = newBand
             Engine.InvalidateCache()
-            print(string.format("|cff66ccffOneGear:|r Switched weights to %s band.", Engine.GetBandLabel(newBand)))
+            print(string_format("|cff66ccffOneGear:|r Switched weights to %s band.", Engine.GetBandLabel(newBand)))
         else
             Engine.InvalidateCache()
         end

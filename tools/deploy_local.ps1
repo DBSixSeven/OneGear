@@ -33,7 +33,7 @@ foreach ($dest in $Targets) {
 
     robocopy $Source $dest /MIR /COPY:DAT /R:1 /W:1 `
         /XD .git .github tools .release node_modules .vscode .idea `
-        /XF .gitignore .pkgmeta README.md Logo_CurseForge.png
+        /XF .gitignore .pkgmeta .luarc.json README.md Logo_CurseForge.png
 
     if ($LASTEXITCODE -ge 8) {
         Write-Error "Deploy to $dest failed with robocopy exit code $LASTEXITCODE"

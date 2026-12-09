@@ -1,7 +1,163 @@
+---@class OneGearConfig
+---@field defaultPPM? number
+---@field burstMultiplier? number
+---@field conditionalUptime? number
+---@field enableSetBonuses? boolean
+---@field enableCuratedOverrides? boolean
+---@field detailedBreakdown? boolean
+---@field showScoreSummary? boolean
+---@field showDowngrades? boolean
+---@field showEquippedBaseline? boolean
+---@field showTooltipArrow? boolean
+---@field compactHeader? boolean
+---@field hideUnusableItems? boolean
+---@field showBagArrows? boolean
+---@field showQuestArrows? boolean
+---@field showMerchantArrows? boolean
+---@field showLootArrows? boolean
+---@field showRollArrows? boolean
+---@field checkLevelForArrows? boolean
+---@field minUpgradePercent? number
+---@field arrowCorner? string
+---@field arrowScale? number
+---@field uiTheme? string
+---@field charButtonPosition? string
+---@field showMinimapButton? boolean
+---@field minimapAngle? number
+---@field autoFollowSpec? boolean
+
+---@class OneGearScale
+---@field scaleKey string
+---@field class string
+---@field key string
+---@field label string
+---@field role string
+---@field band string
+---@field bandLabel string
+---@field weights table<string, number>
+---@field colorHex string
+---@field isCustom boolean
+
+---@class OneGearEffect
+---@field kind string
+---@field rawText? string
+---@field stats? table<string, number>
+---@field duration? number
+---@field cooldown? number
+---@field ppm? number
+---@field procChance? number
+---@field stacks? number
+---@field lowChance? boolean
+---@field damageMin? number
+---@field damageMax? number
+---@field healMin? number
+---@field healMax? number
+---@field manaMin? number
+---@field manaMax? number
+---@field absorb? number
+---@field extraAttack? number
+---@field thornsDmg? number
+---@field isConditional? boolean
+---@field conditionalMult? number
+---@field resource? string
+---@field spell? string
+---@field subkind? string
+---@field amount? number
+---@field isPercent? boolean
+
+---@class OneGearParsedItem
+---@field itemID? number
+---@field itemLink string
+---@field name? string
+---@field quality? number
+---@field itemLevel number
+---@field reqLevel number
+---@field equipLoc string
+---@field classID? number
+---@field subClassID? number
+---@field setID? number
+---@field setName? string
+---@field setEquippedCount number
+---@field setTotalCount number
+---@field baseStats table<string, number>
+---@field weaponSpeed? number
+---@field minDmg? number
+---@field maxDmg? number
+---@field effects OneGearEffect[]
+---@field setBonuses table[]
+---@field unparsedEffects string[]
+---@field effectsFromDB? boolean
+---@field lineCount number
+---@field rawTextLower string
+
+---@class OneGearEvalResult
+---@field scale OneGearScale
+---@field baseScore number
+---@field effectScore number
+---@field setDelta number
+---@field totalScore number
+---@field compareScore? number
+---@field deltaPct number
+---@field isUpgrade boolean
+---@field isEquipped boolean
+---@field usable boolean
+---@field usabilityNote? string
+---@field breakdown string[]
+---@field hasUnparsed boolean
+---@field unparsedEffects string[]
+---@field sourceTag? string
+
+---@class OneGearEvalBundle
+---@field parsed OneGearParsedItem
+---@field results OneGearEvalResult[]
+
+---@class OneGearDB
+---@field version? string
+---@field settings? OneGearConfig
+---@field customScales? table<string, table>
+---@field userOverrides? table<number, table>
+---@field latestSeenVersion? string
+---@field diag? table
+
+---@class OneGearCharDB
+---@field initialized? boolean
+---@field visibleScales? table<string, boolean>
+
+---@class OneGearAddon
+---@field ADDON_NAME string
+---@field VERSION string
+---@field LOCALE? string
+---@field SettingsCategoryID? number
+---@field Compat table
+---@field L table<string, string>
+---@field Data? table
+---@field Parser? table
+---@field Heuristics? table
+---@field Engine? table
+---@field Tooltip? table
+---@field UpgradeArrows? table
+---@field VersionCheck? table
+---@field Theme? table
+---@field UI? table
+---@field CharacterButton? table
+---@field MinimapButton? table
+---@field BlizzardSettings? table
+
+---@type string, OneGearAddon
 local ADDON_NAME, OG = ...
 
+local type = type
+local tonumber = tonumber
+local select = select
+local pcall = pcall
+local ipairs = ipairs
+local math_floor = math.floor
+local string_format = string.format
+local string_sub = string.sub
+local string_match = string.match
+
 OG.ADDON_NAME = ADDON_NAME
-OG.VERSION = "1.1.1"
+OG.VERSION = "1.1.2"
 
 local Compat = {}
 OG.Compat = Compat
@@ -24,139 +180,185 @@ Compat.MAX_LEVEL = Compat.IS_FOREVER and 60
     or (Compat.IS_RETAIL and 90 or 60)
 Compat.LOCALE = (GetLocale and GetLocale()) or "enUS"
 Compat.IS_ENGLISH = (Compat.LOCALE == "enUS" or Compat.LOCALE == "enGB")
+Compat.USES_TOOLTIP_PROCESSOR = (
+    TooltipDataProcessor ~= nil
+    and TooltipDataProcessor.AddTooltipPostCall ~= nil
+    and Enum ~= nil
+    and Enum.TooltipDataType ~= nil
+    and Enum.TooltipDataType.Item ~= nil
+)
+
+-- Bind WoW C_* / legacy globals once at load time for zero-branch hot-path dispatch
+local apiGetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+local apiGetItemInfoInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+local apiGetItemStats = (C_Item and C_Item.GetItemStats) or GetItemStats
+local apiGetDetailedItemLevelInfo = (C_Item and C_Item.GetDetailedItemLevelInfo) or GetDetailedItemLevelInfo
+local apiGetContainerNumSlots = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots
+local apiGetContainerItemLink = (C_Container and C_Container.GetContainerItemLink) or GetContainerItemLink
+local apiGetHyperlink = C_TooltipInfo and C_TooltipInfo.GetHyperlink
+local apiGetInventoryItem = C_TooltipInfo and C_TooltipInfo.GetInventoryItem
+local apiGetBagItem = C_TooltipInfo and C_TooltipInfo.GetBagItem
+local apiGetLootRollItem = C_TooltipInfo and C_TooltipInfo.GetLootRollItem
+local apiGetQuestLogItem = C_TooltipInfo and C_TooltipInfo.GetQuestLogItem
+local apiGetQuestItem = C_TooltipInfo and C_TooltipInfo.GetQuestItem
+
+local issecretvalue = _G.issecretvalue
 
 -- Secret-value guards (WoW 12.x / Forever 16001+)
+---@param val any
+---@return boolean
 function Compat.IsSecret(val)
     return issecretvalue ~= nil and issecretvalue(val) == true
 end
 
+---@param val any
+---@return string?
 function Compat.SafeText(val)
-    if Compat.IsSecret(val) then return nil end
+    if issecretvalue ~= nil and issecretvalue(val) == true then return nil end
     if type(val) ~= "string" or val == "" then return nil end
     return val
 end
 
+---@param val any
+---@return number?
 function Compat.SafeNumber(val)
-    if Compat.IsSecret(val) then return nil end
+    if issecretvalue ~= nil and issecretvalue(val) == true then return nil end
     if type(val) == "number" then return val end
     return tonumber(val)
 end
 
 -- Item API wrappers
 function Compat.GetItemInfo(item)
-    if C_Item and C_Item.GetItemInfo then
-        return C_Item.GetItemInfo(item)
-    elseif GetItemInfo then
-        return GetItemInfo(item)
+    if apiGetItemInfo then
+        return apiGetItemInfo(item)
     end
 end
 
 function Compat.GetItemInfoInstant(item)
-    if C_Item and C_Item.GetItemInfoInstant then
-        return C_Item.GetItemInfoInstant(item)
-    elseif GetItemInfoInstant then
-        return GetItemInfoInstant(item)
+    if apiGetItemInfoInstant then
+        return apiGetItemInfoInstant(item)
     end
 end
 
+---@param itemLink string
+---@param statTable? table
+---@return table
 function Compat.GetItemStats(itemLink, statTable)
-    if C_Item and C_Item.GetItemStats then
-        return C_Item.GetItemStats(itemLink, statTable)
-    elseif GetItemStats then
-        return GetItemStats(itemLink, statTable)
+    if apiGetItemStats then
+        return apiGetItemStats(itemLink, statTable)
     end
     return statTable or {}
 end
 
+---@param item string|number
+---@return number?
 function Compat.GetDetailedItemLevelInfo(item)
-    if C_Item and C_Item.GetDetailedItemLevelInfo then
-        return C_Item.GetDetailedItemLevelInfo(item)
-    elseif GetDetailedItemLevelInfo then
-        return GetDetailedItemLevelInfo(item)
+    if apiGetDetailedItemLevelInfo then
+        return apiGetDetailedItemLevelInfo(item)
     end
     local _, _, _, ilvl = Compat.GetItemInfo(item)
     return ilvl
 end
 
+---@param itemLink string|number
+---@return number?
 function Compat.GetItemIDFromLink(itemLink)
     if type(itemLink) == "number" then return itemLink end
     if type(itemLink) ~= "string" then return nil end
-    local id = itemLink:match("item:(%d+)")
+    local id = string_match(itemLink, "item:(%d+)")
     if id then return tonumber(id) end
     local instantID = Compat.GetItemInfoInstant(itemLink)
     return instantID
 end
 
 -- Tooltip API wrappers
+---@param link string
+---@return table?
 function Compat.GetHyperlinkTooltipData(link)
-    if C_TooltipInfo and C_TooltipInfo.GetHyperlink then
-        return C_TooltipInfo.GetHyperlink(link)
+    if apiGetHyperlink then
+        return apiGetHyperlink(link)
     end
     return nil
 end
 
+---@param unit string
+---@param slot number
+---@return table?
 function Compat.GetInventoryTooltipData(unit, slot)
-    if C_TooltipInfo and C_TooltipInfo.GetInventoryItem then
-        return C_TooltipInfo.GetInventoryItem(unit, slot)
+    if apiGetInventoryItem then
+        return apiGetInventoryItem(unit, slot)
     end
     return nil
 end
 
+---@param bag number
+---@param slot number
+---@return table?
 function Compat.GetBagTooltipData(bag, slot)
-    if C_TooltipInfo and C_TooltipInfo.GetBagItem then
-        return C_TooltipInfo.GetBagItem(bag, slot)
+    if apiGetBagItem then
+        return apiGetBagItem(bag, slot)
     end
     return nil
 end
 
+---@param rollID number?
+---@return table?
 function Compat.GetLootRollTooltipData(rollID)
-    if C_TooltipInfo and C_TooltipInfo.GetLootRollItem and rollID then
-        return C_TooltipInfo.GetLootRollItem(rollID)
+    if apiGetLootRollItem and rollID then
+        return apiGetLootRollItem(rollID)
     end
     return nil
 end
 
+---@param isLog boolean
+---@param rewardType string
+---@param index number?
+---@return table?
 function Compat.GetQuestTooltipData(isLog, rewardType, index)
-    if not C_TooltipInfo or not index then return nil end
-    if isLog and C_TooltipInfo.GetQuestLogItem then
-        return C_TooltipInfo.GetQuestLogItem(rewardType, index)
-    elseif (not isLog) and C_TooltipInfo.GetQuestItem then
-        return C_TooltipInfo.GetQuestItem(rewardType, index)
+    if not index then return nil end
+    if isLog then
+        if apiGetQuestLogItem then
+            return apiGetQuestLogItem(rewardType, index)
+        end
+    elseif apiGetQuestItem then
+        return apiGetQuestItem(rewardType, index)
     end
     return nil
 end
 
+---@param bag number
+---@return number
 function Compat.GetContainerNumSlots(bag)
-    if C_Container and C_Container.GetContainerNumSlots then
-        return C_Container.GetContainerNumSlots(bag) or 0
-    elseif GetContainerNumSlots then
-        return GetContainerNumSlots(bag) or 0
+    if apiGetContainerNumSlots then
+        return apiGetContainerNumSlots(bag) or 0
     end
     return 0
 end
 
+---@param bag number
+---@param slot number
+---@return string?
 function Compat.GetContainerItemLink(bag, slot)
-    if C_Container and C_Container.GetContainerItemLink then
-        return C_Container.GetContainerItemLink(bag, slot)
-    elseif GetContainerItemLink then
-        return GetContainerItemLink(bag, slot)
+    if apiGetContainerItemLink then
+        return apiGetContainerItemLink(bag, slot)
     end
     return nil
 end
 
 local tooltipHookRegistered = false
+---@param callback fun(tooltip: table, data: table?)
 function Compat.RegisterItemTooltipHook(callback)
     if tooltipHookRegistered then return end
     tooltipHookRegistered = true
 
-    if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item then
+    if Compat.USES_TOOLTIP_PROCESSOR then
         TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
             callback(tooltip, data)
         end)
         return
     end
 
-    -- Legacy Classic fallback
+    -- Legacy fallback
     local tips = { GameTooltip, ItemRefTooltip, ShoppingTooltip1, ShoppingTooltip2 }
     for _, tip in ipairs(tips) do
         if tip and tip.HookScript then
@@ -216,6 +418,7 @@ local DEFAULT_CLASS_SPEC = {
     EVOKER      = "devastation",
 }
 
+---@return string, string
 function Compat.GetPlayerClass()
     if UnitClass then
         local localized, classFile = UnitClass("player")
@@ -224,6 +427,7 @@ function Compat.GetPlayerClass()
     return "PALADIN", "Paladin"
 end
 
+---@return number
 function Compat.GetPlayerLevel()
     if UnitLevel then
         return UnitLevel("player") or 1
@@ -231,11 +435,13 @@ function Compat.GetPlayerLevel()
     return 1
 end
 
+---@param classFile? string
+---@return string
 function Compat.DetectDefaultSpecKey(classFile)
     classFile = classFile or select(1, Compat.GetPlayerClass())
     local tabs = TALENT_TAB_TO_SPEC[classFile]
 
-    -- Retail / MoP+ GetSpecialization if present
+    -- Retail GetSpecialization if present
     if GetSpecialization then
         local ok, idx = pcall(GetSpecialization)
         if ok and type(idx) == "number" and idx >= 1 then
@@ -251,20 +457,16 @@ function Compat.DetectDefaultSpecKey(classFile)
         end
     end
 
-    -- Classic / Forever talent tabs
+    -- Forever talent tabs
     if GetNumTalentTabs and GetTalentTabInfo then
         local okNum, numTabs = pcall(GetNumTalentTabs)
         if okNum and type(numTabs) == "number" and numTabs > 0 then
             local bestTab, bestPoints = nil, 0
             for i = 1, numTabs do
-                local okInfo, _, _, pointsSpent, _, _, _ = pcall(GetTalentTabInfo, i)
-                -- Some Classic versions return pointsSpent as 3rd or 5th arg; check numeric values safely
+                local okInfo, _, _, r3, _, r5 = pcall(GetTalentTabInfo, i)
                 if okInfo then
-                    local pts = tonumber(pointsSpent)
-                    if not pts then
-                        local _, _, _, _, p5 = GetTalentTabInfo(i)
-                        pts = tonumber(p5)
-                    end
+                    -- Forever/Classic returns pointsSpent in either 3rd or 5th return value
+                    local pts = tonumber(r3) or tonumber(r5)
                     if pts and pts > bestPoints then
                         bestPoints = pts
                         bestTab = i
@@ -284,16 +486,51 @@ end
 local CLASS_ITEM_WEAPON = (Enum and Enum.ItemClass and Enum.ItemClass.Weapon) or 2
 local CLASS_ITEM_ARMOR  = (Enum and Enum.ItemClass and Enum.ItemClass.Armor) or 4
 
+Compat.NON_COMBAT_EQUIP_LOCS = {
+    INVTYPE_NON_EQUIP        = true,
+    INVTYPE_NON_EQUIP_IGNORE = true,
+    INVTYPE_BAG              = true,
+    INVTYPE_BODY             = true,
+    INVTYPE_TABARD           = true,
+    INVTYPE_AMMO             = true,
+}
+local NON_COMBAT_EQUIP_LOCS = Compat.NON_COMBAT_EQUIP_LOCS
+
+---Fast-path check using GetItemInfoInstant so non-combat items skip tooltip queries entirely.
+---@param itemLink any
+---@return boolean
+function Compat.IsCombatGearLink(itemLink)
+    if type(itemLink) ~= "string" or itemLink == "" then return false end
+    local _, _, _, invType, _, classID = Compat.GetItemInfoInstant(itemLink)
+    if classID ~= CLASS_ITEM_WEAPON and classID ~= CLASS_ITEM_ARMOR then
+        return false
+    end
+    if not invType or invType == "" or NON_COMBAT_EQUIP_LOCS[invType] then
+        return false
+    end
+    if Compat.IS_RETAIL and invType == "INVTYPE_RELIC" then
+        return false
+    end
+    return true
+end
+
 -- Armor subclass IDs
-local ARMOR_MISC   = 0
-local ARMOR_CLOTH  = 1
+local ARMOR_MISC    = 0
+local ARMOR_CLOTH   = 1
 local ARMOR_LEATHER = 2
-local ARMOR_MAIL   = 3
-local ARMOR_PLATE  = 4
-local ARMOR_SHIELD = 6
-local ARMOR_LIBRAM = 7
-local ARMOR_IDOL   = 8
-local ARMOR_TOTEM  = 9
+local ARMOR_MAIL    = 3
+local ARMOR_PLATE   = 4
+local ARMOR_SHIELD  = 6
+local ARMOR_LIBRAM  = 7
+local ARMOR_IDOL    = 8
+local ARMOR_TOTEM   = 9
+
+local ARMOR_TIER_NAMES = {
+    [ARMOR_CLOTH]   = "Cloth",
+    [ARMOR_LEATHER] = "Leather",
+    [ARMOR_MAIL]    = "Mail",
+    [ARMOR_PLATE]   = "Plate",
+}
 
 -- Weapon subclass IDs
 local WEAP = {
@@ -302,7 +539,7 @@ local WEAP = {
     BOW      = 2,
     GUN      = 3,
     MACE_1H  = 4,
-    MACE_2H   = 5,
+    MACE_2H  = 5,
     POLEARM   = 6,
     SWORD_1H  = 7,
     SWORD_2H  = 8,
@@ -357,14 +594,14 @@ local MAX_ARMOR_TIER = {
     DEATHKNIGHT = ARMOR_PLATE,
 }
 
+---@param classFile string
+---@param level number
+---@param classID? number
+---@param subClassID? number
+---@param equipLoc? string
+---@return boolean, string?
 function Compat.CanClassUseItem(classFile, level, classID, subClassID, equipLoc)
-    if not equipLoc or equipLoc == ""
-        or equipLoc == "INVTYPE_NON_EQUIP"
-        or equipLoc == "INVTYPE_NON_EQUIP_IGNORE"
-        or equipLoc == "INVTYPE_BAG"
-        or equipLoc == "INVTYPE_BODY"
-        or equipLoc == "INVTYPE_TABARD"
-        or equipLoc == "INVTYPE_AMMO" then
+    if not equipLoc or equipLoc == "" or NON_COMBAT_EQUIP_LOCS[equipLoc] then
         return false, "Non-combat slot"
     end
     if Compat.IS_RETAIL and equipLoc == "INVTYPE_RELIC" then
@@ -397,8 +634,7 @@ function Compat.CanClassUseItem(classFile, level, classID, subClassID, equipLoc)
         local maxTier = MAX_ARMOR_TIER[classFile] or ARMOR_CLOTH
         if subClassID and subClassID >= ARMOR_CLOTH and subClassID <= ARMOR_PLATE then
             if subClassID > maxTier then
-                local names = { [1] = "Cloth", [2] = "Leather", [3] = "Mail", [4] = "Plate" }
-                return false, names[subClassID] or "Unusable"
+                return false, ARMOR_TIER_NAMES[subClassID] or "Unusable"
             end
             if Compat.IS_RETAIL then
                 if subClassID < maxTier then
@@ -427,6 +663,9 @@ function Compat.CanClassUseItem(classFile, level, classID, subClassID, equipLoc)
     return false, "Non-combat slot"
 end
 
+---@param classFile string
+---@param specKey? string
+---@return boolean
 function Compat.CanClassDualWield(classFile, specKey)
     if Compat.IS_RETAIL then
         if classFile == "ROGUE" or classFile == "DEMONHUNTER" then
@@ -459,83 +698,110 @@ function Compat.CanClassDualWield(classFile, specKey)
     return false
 end
 
+---@param classFile string
+---@param specKey? string
+---@return boolean
 function Compat.CanDualWield2H(classFile, specKey)
     return Compat.IS_RETAIL and classFile == "WARRIOR" and specKey == "fury"
 end
 
-local SINGLE_SLOTS = {
-    INVTYPE_HEAD        = 1,
-    INVTYPE_NECK        = 2,
-    INVTYPE_SHOULDER    = 3,
-    INVTYPE_CHEST       = 5,
-    INVTYPE_ROBE        = 5,
-    INVTYPE_WAIST       = 6,
-    INVTYPE_LEGS        = 7,
-    INVTYPE_FEET        = 8,
-    INVTYPE_WRIST       = 9,
-    INVTYPE_HAND        = 10,
-    INVTYPE_CLOAK       = 15,
-    INVTYPE_RANGED      = 18,
-    INVTYPE_RANGEDRIGHT = 18,
-    INVTYPE_THROWN      = 18,
-    INVTYPE_RELIC       = 18,
+-- Pre-allocated immutable slot arrays (zero allocation on hot paths)
+local SLOTS_16_17 = { 16, 17 }
+local SLOTS_11_12 = { 11, 12 }
+local SLOTS_13_14 = { 13, 14 }
+local SLOTS_16    = { 16 }
+local SLOTS_17    = { 17 }
+
+local SINGLE_SLOT_ARRAYS = {
+    INVTYPE_HEAD        = { 1 },
+    INVTYPE_NECK        = { 2 },
+    INVTYPE_SHOULDER    = { 3 },
+    INVTYPE_CHEST       = { 5 },
+    INVTYPE_ROBE        = { 5 },
+    INVTYPE_WAIST       = { 6 },
+    INVTYPE_LEGS        = { 7 },
+    INVTYPE_FEET        = { 8 },
+    INVTYPE_WRIST       = { 9 },
+    INVTYPE_HAND        = { 10 },
+    INVTYPE_CLOAK       = { 15 },
+    INVTYPE_RANGED      = { 18 },
+    INVTYPE_RANGEDRIGHT = { 18 },
+    INVTYPE_THROWN      = { 18 },
+    INVTYPE_RELIC       = { 18 },
 }
 
--- Returns slots array and comparison mode: "single", "pair", "2h", "2h_dw", "1h_dw", "offhand"
+---Returns static slots array and comparison mode: "single", "pair", "2h", "2h_dw", "1h_dw", "offhand"
+---@param equipLoc? string
+---@param classFile string
+---@param specKey? string
+---@param subClassID? number
+---@return number[]?, string?
 function Compat.GetCompareSlots(equipLoc, classFile, specKey, subClassID)
     if not equipLoc or equipLoc == "" then return nil, nil end
     if Compat.IS_RETAIL then
         if equipLoc == "INVTYPE_RELIC" or equipLoc == "INVTYPE_THROWN" then
             return nil, nil
         elseif equipLoc == "INVTYPE_RANGED" then
-            return { 16, 17 }, "2h"
+            return SLOTS_16_17, "2h"
         elseif equipLoc == "INVTYPE_RANGEDRIGHT" then
             if subClassID == WEAP.WAND then
-                return { 16 }, "single"
+                return SLOTS_16, "single"
             end
-            return { 16, 17 }, "2h"
+            return SLOTS_16_17, "2h"
         elseif equipLoc == "INVTYPE_2HWEAPON" then
             if Compat.CanDualWield2H(classFile, specKey) then
-                return { 16, 17 }, "2h_dw"
+                return SLOTS_16_17, "2h_dw"
             end
-            return { 16, 17 }, "2h"
+            return SLOTS_16_17, "2h"
         end
     end
-    if SINGLE_SLOTS[equipLoc] then
-        return { SINGLE_SLOTS[equipLoc] }, "single"
+    local single = SINGLE_SLOT_ARRAYS[equipLoc]
+    if single then
+        return single, "single"
     elseif equipLoc == "INVTYPE_FINGER" then
-        return { 11, 12 }, "pair"
+        return SLOTS_11_12, "pair"
     elseif equipLoc == "INVTYPE_TRINKET" then
-        return { 13, 14 }, "pair"
+        return SLOTS_13_14, "pair"
     elseif equipLoc == "INVTYPE_2HWEAPON" then
-        return { 16, 17 }, "2h"
+        return SLOTS_16_17, "2h"
     elseif equipLoc == "INVTYPE_WEAPONMAINHAND" then
-        return { 16 }, "single"
+        return SLOTS_16, "single"
     elseif equipLoc == "INVTYPE_WEAPON" then
         if Compat.CanClassDualWield(classFile, specKey) then
-            return { 16, 17 }, "1h_dw"
+            return SLOTS_16_17, "1h_dw"
         end
-        return { 16 }, "single"
+        return SLOTS_16, "single"
     elseif equipLoc == "INVTYPE_WEAPONOFFHAND" or equipLoc == "INVTYPE_SHIELD" or equipLoc == "INVTYPE_HOLDABLE" then
-        return { 17 }, "offhand"
+        return SLOTS_17, "offhand"
     end
     return nil, nil
 end
 
+local FALLBACK_CLASS_COLORS = {
+    WARRIOR     = "c79c6e",
+    PALADIN     = "f58cba",
+    HUNTER      = "abd473",
+    ROGUE       = "fff569",
+    PRIEST      = "ffffff",
+    DEATHKNIGHT = "c41e3a",
+    SHAMAN      = "0070de",
+    MAGE        = "3fc7eb",
+    WARLOCK     = "8788ee",
+    MONK        = "00ff98",
+    DRUID       = "ff7d0a",
+    DEMONHUNTER = "a330c9",
+    EVOKER      = "33937f",
+}
+
+---@param classFile? string
+---@return string
 function Compat.GetClassColorHex(classFile)
     if RAID_CLASS_COLORS and classFile and RAID_CLASS_COLORS[classFile] then
         local c = RAID_CLASS_COLORS[classFile]
         if c.colorStr then
-            return c.colorStr:sub(3)
+            return string_sub(c.colorStr, 3)
         end
-        return string.format("%02x%02x%02x", math.floor(c.r * 255), math.floor(c.g * 255), math.floor(c.b * 255))
+        return string_format("%02x%02x%02x", math_floor(c.r * 255), math_floor(c.g * 255), math_floor(c.b * 255))
     end
-    local fallback = {
-        WARRIOR = "c79c6e", PALADIN = "f58cba", HUNTER = "abd473",
-        ROGUE = "fff569", PRIEST = "ffffff", DEATHKNIGHT = "c41e3a",
-        SHAMAN = "0070de", MAGE = "3fc7eb", WARLOCK = "8788ee",
-        MONK = "00ff98", DRUID = "ff7d0a", DEMONHUNTER = "a330c9",
-        EVOKER = "33937f",
-    }
-    return fallback[classFile] or "ffffff"
+    return FALLBACK_CLASS_COLORS[classFile] or "ffffff"
 end

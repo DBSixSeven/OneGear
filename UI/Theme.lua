@@ -1,10 +1,21 @@
+---@type string, OneGearAddon
 local _, OG = ...
+
+local pairs = pairs
+local ipairs = ipairs
+local pcall = pcall
+local math_max = math.max
+local math_min = math.min
+local math_floor = math.floor
+local setmetatable = setmetatable
 
 local Theme = {}
 OG.Theme = Theme
 
 Theme.LOGO_TEXTURE = "Interface\\AddOns\\OneGear\\Textures\\Logo"
 Theme.WHITE = "Interface\\Buttons\\WHITE8X8"
+
+local BORDER_EDGES = { "top", "bottom", "left", "right" }
 
 Theme.SCHEMES = {
     dusk = {
@@ -71,6 +82,8 @@ function Theme.GetSchemeKey()
     return "dusk"
 end
 
+---@param name string
+---@return number, number, number, number
 function Theme.Color(name)
     local scheme = Theme.SCHEMES[Theme.GetSchemeKey()] or Theme.SCHEMES.dusk
     local c = scheme[name] or Theme.SHARED[name]
@@ -80,6 +93,8 @@ function Theme.Color(name)
     return 1, 1, 1, 1
 end
 
+---@param obj table
+---@param fn fun(obj: table)
 function Theme.RegisterPainter(obj, fn)
     painters[obj] = fn
     fn(obj)
@@ -93,6 +108,7 @@ function Theme.RepaintAll()
     end
 end
 
+---@param schemeKey string
 function Theme.SetScheme(schemeKey)
     if not Theme.SCHEMES[schemeKey] then return end
     if _G.OneGearDB and _G.OneGearDB.settings then
@@ -140,8 +156,7 @@ function Theme.Border(frame, colorKey, thickness)
     local b = frame._ogBorder
     if not b then
         b = {}
-        local edges = { "top", "bottom", "left", "right" }
-        for _, edge in ipairs(edges) do
+        for _, edge in ipairs(BORDER_EDGES) do
             local t = frame:CreateTexture(nil, "BORDER", nil, 1)
             t:SetTexture(Theme.WHITE)
             b[edge] = t
@@ -167,7 +182,7 @@ function Theme.Border(frame, colorKey, thickness)
     frame._ogBorderKey = colorKey or "border"
     Theme.RegisterPainter(b, function()
         local r, g, bCol, a = Theme.Color(frame._ogBorderKey)
-        for _, edge in ipairs({ "top", "bottom", "left", "right" }) do
+        for _, edge in ipairs(BORDER_EDGES) do
             b[edge]:SetVertexColor(r, g, bCol, a)
         end
     end)
@@ -179,7 +194,7 @@ function Theme.SetBorderColor(frame, colorKey)
     local b = frame._ogBorder
     if not b then return end
     local r, g, bCol, a = Theme.Color(frame._ogBorderKey)
-    for _, edge in ipairs({ "top", "bottom", "left", "right" }) do
+    for _, edge in ipairs(BORDER_EDGES) do
         b[edge]:SetVertexColor(r, g, bCol, a)
     end
 end
@@ -470,11 +485,11 @@ function Theme.CreateSliderRow(parent, label, minV, maxV, step, getter, setter, 
     local function syncVisuals(val)
         local pct = 0
         if maxV > minV then
-            pct = math.max(0, math.min(1, (val - minV) / (maxV - minV)))
+            pct = math_max(0, math_min(1, (val - minV) / (maxV - minV)))
         end
         local w = slider:GetWidth()
         if w and w > 4 then
-            fill:SetWidth(math.max(1, pct * w))
+            fill:SetWidth(math_max(1, pct * w))
         end
         valTxt:SetText(fmt(val))
     end
@@ -485,7 +500,7 @@ function Theme.CreateSliderRow(parent, label, minV, maxV, step, getter, setter, 
 
     slider:SetScript("OnValueChanged", function(_, value)
         if syncing then return end
-        local rounded = math.floor((value / step) + 0.5) * step
+        local rounded = math_floor((value / step) + 0.5) * step
         setter(rounded)
         syncVisuals(rounded)
     end)
@@ -509,7 +524,7 @@ function Theme.CreateSegmented(parent, options, w, h, getter, setter)
     Theme.Border(holder, "border", 1)
 
     local btns = {}
-    local segW = math.floor((w or 220) / #options)
+    local segW = math_floor((w or 220) / #options)
 
     for i, opt in ipairs(options) do
         local b = CreateFrame("Button", nil, holder)

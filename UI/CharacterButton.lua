@@ -1,7 +1,15 @@
+---@type string, OneGearAddon
 local _, OG = ...
 local Engine = OG.Engine
 local Theme = OG.Theme
 local L = OG.L
+
+local ipairs = ipairs
+local type = type
+local math_max = math.max
+local table_insert = table.insert
+local table_concat = table.concat
+local hooksecurefunc = hooksecurefunc
 
 local CharacterButton = {}
 OG.CharacterButton = CharacterButton
@@ -51,10 +59,11 @@ function CharacterButton.UpdatePosition()
     end
 
     local parent = button:GetParent()
+    if not parent then return end
     button:ClearAllPoints()
     if duiSets and side == "right" then
         button:SetSize(84, 24)
-        button:SetFrameLevel(math.max((duiSets:GetFrameLevel() or 1) + 2, (parent:GetFrameLevel() or 1) + 6))
+        button:SetFrameLevel(math_max((duiSets:GetFrameLevel() or 1) + 2, (parent:GetFrameLevel() or 1) + 6))
         button:SetPoint("RIGHT", duiSets, "LEFT", -10, 0)
     else
         button:SetSize(84, 22)
@@ -110,8 +119,8 @@ local function createButton()
             GameTooltip:SetText("OneGear v" .. OG.VERSION, 0.90, 0.73, 0.40)
             local vis = Engine.GetVisibleScales()
             local names = {}
-            for _, s in ipairs(vis) do table.insert(names, s.label) end
-            GameTooltip:AddLine(L["Active: "] .. (#names > 0 and table.concat(names, ", ") or L["Default"]), 0.85, 0.88, 0.95, true)
+            for _, s in ipairs(vis) do table_insert(names, s.label) end
+            GameTooltip:AddLine(L["Active: "] .. (#names > 0 and table_concat(names, ", ") or L["Default"]), 0.85, 0.88, 0.95, true)
             GameTooltip:AddLine(L["Left-click: Open OneGear"], 0.42, 0.85, 0.60)
             GameTooltip:AddLine(L["Right-click: Stat Weight Builder"], 0.42, 0.85, 0.60)
             GameTooltip:Show()

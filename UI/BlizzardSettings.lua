@@ -1,7 +1,15 @@
+---@type string, OneGearAddon
 local _, OG = ...
 local Engine = OG.Engine
 local UI = OG.UI
 local L = OG.L
+
+local ipairs = ipairs
+local math_floor = math.floor
+local math_max = math.max
+local math_min = math.min
+local string_format = string.format
+local table_insert = table.insert
 
 local BlizzardSettings = {}
 OG.BlizzardSettings = BlizzardSettings
@@ -9,7 +17,7 @@ OG.BlizzardSettings = BlizzardSettings
 local panel = nil
 local syncCallbacks = {}
 
--- Addon Compartment button handler (defined in OneGear.toc)
+---Addon Compartment button handler (defined in OneGear.toc).
 function OneGear_OpenOptions()
     if OG.UI and OG.UI.ToggleOptions then
         OG.UI.ToggleOptions()
@@ -17,58 +25,95 @@ function OneGear_OpenOptions()
 end
 
 local function addCheck(parent, label, x, y, getter, setter, affectsArrows)
-    local cb = CreateFrame("CheckButton", nil, parent, "InterfaceOptionsCheckButtonTemplate")
-    if not cb then
-        cb = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
-    end
+    local cb = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
+    cb:SetSize(24, 24)
     cb:SetPoint("TOPLEFT", x, y)
-    local fs = cb.Text or cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    if not cb.Text then
+    local fs = cb.Text or cb.text
+    if not fs then
+        fs = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         fs:SetPoint("LEFT", cb, "RIGHT", 4, 0)
+    else
+        fs:ClearAllPoints()
+        fs:SetPoint("LEFT", cb, "RIGHT", 4, 0)
+        fs:SetFontObject(GameFontHighlightSmall)
     end
     fs:SetText(label)
     cb:SetScript("OnClick", function(self)
         setter(self:GetChecked() and true or false)
         Engine.InvalidateCache(not affectsArrows)
     end)
-    table.insert(syncCallbacks, function()
+    table_insert(syncCallbacks, function()
         cb:SetChecked(getter() == true)
     end)
     return cb
 end
 
 local function addSlider(parent, label, minV, maxV, step, x, y, w, getter, setter, fmt, affectsArrows)
+    local width = w or 220
+    local white = (OG.Theme and OG.Theme.WHITE) or "Interface\\Buttons\\WHITE8X8"
+
     local title = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     title:SetPoint("TOPLEFT", x, y)
 
-    local slider = CreateFrame("Slider", nil, parent, "OptionsSliderTemplate")
+    local slider = CreateFrame("Slider", nil, parent)
     slider:SetPoint("TOPLEFT", x + 2, y - 18)
-    slider:SetSize(w or 220, 15)
+    slider:SetSize(width, 16)
+    slider:SetOrientation("HORIZONTAL")
     slider:SetMinMaxValues(minV, maxV)
     slider:SetValueStep(step)
     if slider.SetObeyStepOnDrag then slider:SetObeyStepOnDrag(true) end
-    if slider.Low then slider.Low:SetText(fmt(minV)) end
-    if slider.High then slider.High:SetText(fmt(maxV)) end
-    if slider.Text then slider.Text:SetText("") end
+    slider:EnableMouse(true)
+
+    local track = slider:CreateTexture(nil, "BACKGROUND")
+    track:SetTexture(white)
+    track:SetHeight(4)
+    track:SetPoint("LEFT", slider, "LEFT", 0, 0)
+    track:SetPoint("RIGHT", slider, "RIGHT", 0, 0)
+    track:SetVertexColor(0.25, 0.28, 0.35, 0.9)
+
+    local fill = slider:CreateTexture(nil, "ARTWORK")
+    fill:SetTexture(white)
+    fill:SetHeight(4)
+    fill:SetPoint("LEFT", track, "LEFT", 0, 0)
+    fill:SetVertexColor(0.90, 0.73, 0.40, 1.0)
+
+    local thumb = slider:CreateTexture(nil, "OVERLAY")
+    thumb:SetTexture(white)
+    thumb:SetSize(10, 14)
+    thumb:SetVertexColor(0.97, 0.98, 1.00, 1.0)
+    slider:SetThumbTexture(thumb)
+
+    local lowLbl = slider:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+    lowLbl:SetPoint("TOPLEFT", slider, "BOTTOMLEFT", 0, -1)
+    lowLbl:SetText(fmt(minV))
+
+    local highLbl = slider:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+    highLbl:SetPoint("TOPRIGHT", slider, "BOTTOMRIGHT", 0, -1)
+    highLbl:SetText(fmt(maxV))
 
     local syncing = false
-    local function setLabel(val)
+    local function syncVisuals(val)
         title:SetText(label .. ": |cff66ccff" .. fmt(val) .. "|r")
+        local pct = 0
+        if maxV > minV then
+            pct = math_max(0, math_min(1, (val - minV) / (maxV - minV)))
+        end
+        fill:SetWidth(math_max(1, pct * width))
     end
 
     slider:SetScript("OnValueChanged", function(_, value)
         if syncing then return end
-        local rounded = math.floor((value / step) + 0.5) * step
+        local rounded = math_floor((value / step) + 0.5) * step
         setter(rounded)
-        setLabel(rounded)
+        syncVisuals(rounded)
         Engine.InvalidateCache(not affectsArrows)
     end)
 
-    table.insert(syncCallbacks, function()
+    table_insert(syncCallbacks, function()
         syncing = true
         local cur = getter()
         slider:SetValue(cur)
-        setLabel(cur)
+        syncVisuals(cur)
         syncing = false
     end)
 end
@@ -154,12 +199,12 @@ function BlizzardSettings.Initialize()
     addSlider(panel, L["Minimum Upgrade % for Arrow"], 0.0, 10.0, 0.5, 16, -324, 240,
         function() return Engine.GetConfig().minUpgradePercent or 0.5 end,
         function(v) _G.OneGearDB.settings.minUpgradePercent = v end,
-        function(v) return string.format("%.1f%%", v) end, true)
+        function(v) return string_format("%.1f%%", v) end, true)
 
     addSlider(panel, L["Arrow Size"], 0.8, 1.6, 0.1, 16, -380, 240,
         function() return Engine.GetConfig().arrowScale or 1.1 end,
         function(v) _G.OneGearDB.settings.arrowScale = v end,
-        function(v) return string.format("x%.1f", v) end, true)
+        function(v) return string_format("x%.1f", v) end, true)
 
     -- Right column: Tooltip & Heuristics
     local hTip = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -194,12 +239,12 @@ function BlizzardSettings.Initialize()
     addSlider(panel, L["Default Proc Rate (RPPM)"], 0.5, 4.0, 0.1, 310, -324, 230,
         function() return Engine.GetConfig().defaultPPM or 1.5 end,
         function(v) _G.OneGearDB.settings.defaultPPM = v end,
-        function(v) return string.format(L["%.1f PPM"], v) end, true)
+        function(v) return string_format(L["%.1f PPM"], v) end, true)
 
     addSlider(panel, L["On-Use Burst Multiplier"], 1.0, 2.0, 0.05, 310, -378, 230,
         function() return Engine.GetConfig().burstMultiplier or 1.25 end,
         function(v) _G.OneGearDB.settings.burstMultiplier = v end,
-        function(v) return string.format("x%.2f", v) end, true)
+        function(v) return string_format("x%.2f", v) end, true)
 
     panel:SetScript("OnShow", function()
         for _, fn in ipairs(syncCallbacks) do fn() end

@@ -1,36 +1,82 @@
+---@type string, OneGearAddon
 local _, OG = ...
 local Compat = OG.Compat
 local Parser = OG.Parser
 local Heuristics = OG.Heuristics
 
+local pairs = pairs
+local ipairs = ipairs
+local next = next
+local tonumber = tonumber
+local tostring = tostring
+local type = type
+local select = select
+local math_floor = math.floor
+local math_max = math.max
+local string_format = string.format
+local table_insert = table.insert
+local table_concat = table.concat
+local table_sort = table.sort
+local wipe = _G.wipe or function(t)
+    for k in pairs(t) do
+        t[k] = nil
+    end
+end
+
+local NON_COMBAT_EQUIP_LOCS = Compat.NON_COMBAT_EQUIP_LOCS
+    -- Fallback static set if Compat didn't export it (covers INVTYPE_NON_EQUIP_IGNORE)
+    or {
+        INVTYPE_NON_EQUIP        = true,
+        INVTYPE_NON_EQUIP_IGNORE = true,
+        INVTYPE_BAG              = true,
+        INVTYPE_BODY             = true,
+        INVTYPE_TABARD           = true,
+        INVTYPE_AMMO             = true,
+    }
+
 local Engine = {}
 OG.Engine = Engine
 
+local PARSE_CACHE_MAX = 600
+local EVAL_CACHE_MAX = 600
+
 Engine.configRevision = 1
 local parseCache = {}
+local parseCacheCount = 0
 local evalCache = {}
+local evalCacheCount = 0
+local availableScalesCache = {}
+local visibleScalesCache = {}
 local equippedCache = { hash = nil, bySlot = {}, setMap = {} }
+local snapParts = {}
+local snapLinks = {}
 local arrowRefreshPending = false
+
+local function onArrowRefreshTimer()
+    arrowRefreshPending = false
+    if OG.UpgradeArrows and OG.UpgradeArrows.RefreshAll then
+        OG.UpgradeArrows.RefreshAll()
+    end
+end
 
 local function scheduleArrowRefresh()
     if arrowRefreshPending then return end
     if not (OG.UpgradeArrows and OG.UpgradeArrows.RefreshAll) then return end
     if C_Timer and C_Timer.After then
         arrowRefreshPending = true
-        C_Timer.After(0, function()
-            arrowRefreshPending = false
-            if OG.UpgradeArrows and OG.UpgradeArrows.RefreshAll then
-                OG.UpgradeArrows.RefreshAll()
-            end
-        end)
+        C_Timer.After(0, onArrowRefreshTimer)
     else
         OG.UpgradeArrows.RefreshAll()
     end
 end
 
+---@param skipArrows? boolean
 function Engine.InvalidateCache(skipArrows)
     Engine.configRevision = Engine.configRevision + 1
-    evalCache = {}
+    wipe(evalCache)
+    evalCacheCount = 0
+    wipe(availableScalesCache)
+    wipe(visibleScalesCache)
     equippedCache.hash = nil
     if not skipArrows then
         scheduleArrowRefresh()
@@ -38,7 +84,8 @@ function Engine.InvalidateCache(skipArrows)
 end
 
 function Engine.ClearAllCaches()
-    parseCache = {}
+    wipe(parseCache)
+    parseCacheCount = 0
     Engine.InvalidateCache()
 end
 
@@ -75,6 +122,7 @@ Engine.DEFAULT_SETTINGS = {
     autoFollowSpec = true,
 }
 
+---@return OneGearConfig
 function Engine.GetConfig()
     local db = _G.OneGearDB
     if db and db.settings then
@@ -102,6 +150,8 @@ for _, b in ipairs(Engine.LEVEL_BANDS) do
     BAND_BY_KEY[b.key] = b
 end
 
+---@param level? number
+---@return string
 function Engine.GetBand(level)
     local lvl = tonumber(level) or Compat.GetPlayerLevel()
     if lvl >= Compat.MAX_LEVEL then return "max" end
@@ -117,17 +167,21 @@ function Engine.GetBand(level)
     return "lvl_1_19"
 end
 
+---@param bandKey? string
+---@return string
 function Engine.GetBandLabel(bandKey)
     local key = bandKey or Engine.GetBand()
     local b = BAND_BY_KEY[key]
     if Compat.IS_RETAIL and key == "max" then
         local L = OG.L
-        return string.format((L and L["Level %d"]) or "Level %d", Compat.MAX_LEVEL)
+        return string_format((L and L["Level %d"]) or "Level %d", Compat.MAX_LEVEL)
     end
     local lbl = b and b.label or "Level 60"
     return (OG.L and OG.L[lbl]) or lbl
 end
 
+---@param bandKey? string
+---@return string
 function Engine.GetBandShortLabel(bandKey)
     local b = BAND_BY_KEY[bandKey or Engine.GetBand()]
     return b and b.shortLabel or "60"
@@ -167,7 +221,7 @@ local BAND_CURVES = {
 local derivedBandCache = {}
 
 local function round4(v)
-    return math.floor(v * 10000 + 0.5) / 10000
+    return math_floor(v * 10000 + 0.5) / 10000
 end
 
 local function resolveSpecWeightsForBand(spec, band)
@@ -211,10 +265,10 @@ local function resolveSpecWeightsForBand(spec, band)
     end
 
     local stamFloor = (role == "TANK") and c.tankStamFloor or c.stamFloor
-    out.Stamina = round4(math.max(base.Stamina or 0, (base.Stamina or 0.1) * c.stamMult, stamFloor))
-    out.Armor   = round4(math.max(base.Armor or 0, (base.Armor or 0.004) * c.armor))
-    out.Health  = round4(math.max(base.Health or 0, (base.Health or 0.02) * c.health))
-    out.Hp5     = round4(math.max(base.Hp5 or 0, (base.Hp5 or 0.04) * c.hp5))
+    out.Stamina = round4(math_max(base.Stamina or 0, (base.Stamina or 0.1) * c.stamMult, stamFloor))
+    out.Armor   = round4(math_max(base.Armor or 0, (base.Armor or 0.004) * c.armor))
+    out.Health  = round4(math_max(base.Health or 0, (base.Health or 0.02) * c.health))
+    out.Hp5     = round4(math_max(base.Hp5 or 0, (base.Hp5 or 0.04) * c.hp5))
 
     if base.Intellect and base.Intellect > 0 then out.Intellect = round4(base.Intellect * c.int) end
     if base.Mp5 and base.Mp5 > 0 then out.Mp5 = round4(base.Mp5 * c.mp5) end
@@ -229,17 +283,26 @@ local function resolveSpecWeightsForBand(spec, band)
     return out
 end
 
--- Build normalized scale objects for a class (built-in + custom)
+---Build normalized scale objects for a class (built-in + custom).
+---@param classFile? string
+---@return OneGearScale[]
 function Engine.GetAvailableScales(classFile)
     classFile = classFile or select(1, Compat.GetPlayerClass())
     local band = Engine.GetBand()
+    local cacheKey = classFile .. "|" .. band
+    local cached = availableScalesCache[cacheKey]
+    if cached then
+        return cached
+    end
+
     local bandLabel = Engine.GetBandLabel(band)
+    local classColor = Compat.GetClassColorHex(classFile)
     local scales = {}
 
-    for _, spec in ipairs(OG.Data.Weights or {}) do
+    for _, spec in ipairs((OG.Data and OG.Data.Weights) or {}) do
         if spec.class == classFile then
             local weights = resolveSpecWeightsForBand(spec, band)
-            table.insert(scales, {
+            table_insert(scales, {
                 scaleKey  = spec.class .. ":" .. spec.key,
                 class     = spec.class,
                 key       = spec.key,
@@ -248,7 +311,7 @@ function Engine.GetAvailableScales(classFile)
                 band      = band,
                 bandLabel = bandLabel,
                 weights   = weights,
-                colorHex  = Compat.GetClassColorHex(spec.class),
+                colorHex  = classColor,
                 isCustom  = false,
             })
         end
@@ -258,13 +321,13 @@ function Engine.GetAvailableScales(classFile)
     if db and db.customScales then
         local customKeys = {}
         for cKey in pairs(db.customScales) do
-            table.insert(customKeys, cKey)
+            table_insert(customKeys, cKey)
         end
-        table.sort(customKeys)
+        table_sort(customKeys)
         for _, cKey in ipairs(customKeys) do
             local cScale = db.customScales[cKey]
             if not cScale.class or cScale.class == classFile then
-                table.insert(scales, {
+                table_insert(scales, {
                     scaleKey  = cKey,
                     class     = cScale.class or classFile,
                     key       = cScale.key or cKey,
@@ -280,9 +343,13 @@ function Engine.GetAvailableScales(classFile)
         end
     end
 
+    availableScalesCache[cacheKey] = scales
     return scales
 end
 
+---@param scaleKey string
+---@param classFile? string
+---@return OneGearScale?
 function Engine.FindScale(scaleKey, classFile)
     for _, s in ipairs(Engine.GetAvailableScales(classFile)) do
         if s.scaleKey == scaleKey then return s end
@@ -290,8 +357,16 @@ function Engine.FindScale(scaleKey, classFile)
     return nil
 end
 
+---@return OneGearScale[]
 function Engine.GetVisibleScales()
     local classFile = select(1, Compat.GetPlayerClass())
+    local band = Engine.GetBand()
+    local cacheKey = classFile .. "|" .. band
+    local cached = visibleScalesCache[cacheKey]
+    if cached then
+        return cached
+    end
+
     local available = Engine.GetAvailableScales(classFile)
     local byKey = {}
     for _, s in ipairs(available) do
@@ -303,7 +378,7 @@ function Engine.GetVisibleScales()
     if charDB and charDB.visibleScales then
         for _, s in ipairs(available) do
             if charDB.visibleScales[s.scaleKey] then
-                table.insert(visible, s)
+                table_insert(visible, s)
             end
         end
     end
@@ -312,15 +387,17 @@ function Engine.GetVisibleScales()
         local defaultSpec = Compat.DetectDefaultSpecKey(classFile)
         local defKey = classFile .. ":" .. defaultSpec
         if byKey[defKey] then
-            table.insert(visible, byKey[defKey])
+            table_insert(visible, byKey[defKey])
         elseif available[1] then
-            table.insert(visible, available[1])
+            table_insert(visible, available[1])
         end
     end
 
+    visibleScalesCache[cacheKey] = visible
     return visible
 end
 
+---@return boolean
 function Engine.SyncToActiveSpec()
     if not Compat.IS_RETAIL then return false end
     local charDB = _G.OneGearCharDB
@@ -446,42 +523,60 @@ local function isPopulatedParse(p)
     return p ~= nil and ((p.lineCount or 0) > 0 or next(p.baseStats) ~= nil)
 end
 
+local function storeParseCache(itemLink, parsed)
+    if not parseCache[itemLink] then
+        if parseCacheCount >= PARSE_CACHE_MAX then
+            wipe(parseCache)
+            parseCacheCount = 0
+        end
+        parseCacheCount = parseCacheCount + 1
+    end
+    parseCache[itemLink] = parsed
+end
+
 local function getParsedCached(itemLink, tooltipData, classFile, tooltipFrame)
     if not itemLink then return nil end
     if tooltipData or tooltipFrame then
         local p = Parser.ParseItem(itemLink, tooltipData, classFile, tooltipFrame)
         if isPopulatedParse(p) then
-            parseCache[itemLink] = p
+            storeParseCache(itemLink, p)
         end
         return p
     end
-    if parseCache[itemLink] then
-        return parseCache[itemLink]
+    local cached = parseCache[itemLink]
+    if cached then
+        return cached
     end
     local p = Parser.ParseItem(itemLink, nil, classFile, nil)
     if isPopulatedParse(p) then
-        parseCache[itemLink] = p
+        storeParseCache(itemLink, p)
     end
     return p
 end
 
 local function getEquippedSnapshot(classFile)
-    local parts = {}
-    local links = {}
+    local getInvLink = GetInventoryItemLink
     for slot = 1, 18 do
-        local link = GetInventoryItemLink and GetInventoryItemLink("player", slot) or nil
-        links[slot] = link
-        parts[slot] = link or "-"
+        local link = getInvLink and getInvLink("player", slot) or nil
+        snapLinks[slot] = link
+        snapParts[slot] = link or "-"
     end
-    local hash = table.concat(parts, "|")
+    local hash = table_concat(snapParts, "|", 1, 18)
     if equippedCache.hash == hash then
         return equippedCache
     end
 
-    local bySlot = {}
-    local setMap = {}
+    -- Equipment changed: invalidate evalCache so compact cache keys remain exact
+    wipe(evalCache)
+    evalCacheCount = 0
+
+    local bySlot = equippedCache.bySlot
+    local setMap = equippedCache.setMap
+    wipe(bySlot)
+    wipe(setMap)
+
     for slot = 1, 18 do
-        local link = links[slot]
+        local link = snapLinks[slot]
         if link then
             local tipData = Compat.GetInventoryTooltipData("player", slot)
             local p = getParsedCached(link, tipData, classFile, nil)
@@ -496,8 +591,6 @@ local function getEquippedSnapshot(classFile)
     end
 
     equippedCache.hash = hash
-    equippedCache.bySlot = bySlot
-    equippedCache.setMap = setMap
     return equippedCache
 end
 
@@ -547,8 +640,8 @@ local function computeComparison(parsed, scale, config, userOverrides, eqSnap, i
         local oh = eqSnap.bySlot[17]
         local rep = {}
         local sum = 0
-        if mh then sum = sum + scoreItemStandalone(mh, scale, config, userOverrides); table.insert(rep, mh) end
-        if oh then sum = sum + scoreItemStandalone(oh, scale, config, userOverrides); table.insert(rep, oh) end
+        if mh then sum = sum + scoreItemStandalone(mh, scale, config, userOverrides); table_insert(rep, mh) end
+        if oh then sum = sum + scoreItemStandalone(oh, scale, config, userOverrides); table_insert(rep, oh) end
         return sum, rep, false, nil
     elseif mode == "2h_dw" then
         local mh = eqSnap.bySlot[16]
@@ -593,6 +686,11 @@ local function computeComparison(parsed, scale, config, userOverrides, eqSnap, i
     return 0, {}, false, nil
 end
 
+---@param itemLink string
+---@param tooltipData? table
+---@param isEquippedInspect? boolean
+---@param tooltipFrame? table
+---@return OneGearEvalBundle?
 function Engine.EvaluateItem(itemLink, tooltipData, isEquippedInspect, tooltipFrame)
     if not itemLink then return nil end
 
@@ -601,13 +699,7 @@ function Engine.EvaluateItem(itemLink, tooltipData, isEquippedInspect, tooltipFr
         if instantClassID ~= 2 and instantClassID ~= 4 then
             return nil
         end
-        if not instantInvType or instantInvType == ""
-            or instantInvType == "INVTYPE_NON_EQUIP"
-            or instantInvType == "INVTYPE_NON_EQUIP_IGNORE"
-            or instantInvType == "INVTYPE_BAG"
-            or instantInvType == "INVTYPE_BODY"
-            or instantInvType == "INVTYPE_TABARD"
-            or instantInvType == "INVTYPE_AMMO" then
+        if not instantInvType or instantInvType == "" or NON_COMBAT_EQUIP_LOCS[instantInvType] then
             return nil
         end
     end
@@ -618,9 +710,7 @@ function Engine.EvaluateItem(itemLink, tooltipData, isEquippedInspect, tooltipFr
     if not parsed or (parsed.classID ~= 2 and parsed.classID ~= 4) then
         return nil
     end
-    if not parsed.equipLoc or parsed.equipLoc == ""
-        or parsed.equipLoc == "INVTYPE_NON_EQUIP"
-        or parsed.equipLoc == "INVTYPE_NON_EQUIP_IGNORE" then
+    if not parsed.equipLoc or parsed.equipLoc == "" or NON_COMBAT_EQUIP_LOCS[parsed.equipLoc] then
         return nil
     end
     if not Compat.GetCompareSlots(parsed.equipLoc, classFile, nil, parsed.subClassID) then
@@ -633,15 +723,10 @@ function Engine.EvaluateItem(itemLink, tooltipData, isEquippedInspect, tooltipFr
     end
 
     local eqSnap = getEquippedSnapshot(classFile)
-    local cacheKey = string.format("%s|%s|%s|%d|%s",
-        itemLink,
-        eqSnap.hash or "",
-        tostring(isEquippedInspect == true),
-        Engine.configRevision,
-        tostring(usable)
-    )
-    if evalCache[cacheKey] then
-        return evalCache[cacheKey]
+    local cacheKey = itemLink .. (isEquippedInspect and "|1|" or "|0|") .. (usable and "1" or "0")
+    local cachedEval = evalCache[cacheKey]
+    if cachedEval then
+        return cachedEval
     end
 
     local config = Engine.GetConfig()
@@ -680,13 +765,13 @@ function Engine.EvaluateItem(itemLink, tooltipData, isEquippedInspect, tooltipFr
 
         local breakdown = {}
         for _, line in ipairs(effRes.breakdown) do
-            table.insert(breakdown, line)
+            table_insert(breakdown, line)
         end
         for _, line in ipairs(setRes.notes) do
-            table.insert(breakdown, line)
+            table_insert(breakdown, line)
         end
 
-        table.insert(results, {
+        table_insert(results, {
             scale           = scale,
             baseScore       = baseScore,
             effectScore     = effRes.totalScore,
@@ -709,12 +794,20 @@ function Engine.EvaluateItem(itemLink, tooltipData, isEquippedInspect, tooltipFr
         parsed  = parsed,
         results = results,
     }
+    if evalCacheCount >= EVAL_CACHE_MAX then
+        wipe(evalCache)
+        evalCacheCount = 0
+    end
+    evalCacheCount = evalCacheCount + 1
     evalCache[cacheKey] = out
     return out
 end
 
--- Fast upgrade query used by bag / quest / merchant / loot green arrows.
--- Returns true (upgrade), false (not an upgrade), or nil (item data not cached yet -> retry).
+---Fast upgrade query used by bag / quest / merchant / loot green arrows.
+---@param itemLink string
+---@param checkPlayerLevel? boolean
+---@param tooltipData? table
+---@return boolean? # true (upgrade), false (not an upgrade), or nil (item data not cached yet -> retry)
 function Engine.IsItemLinkUpgrade(itemLink, checkPlayerLevel, tooltipData)
     if type(itemLink) ~= "string" or itemLink == "" then return false end
 
@@ -722,13 +815,7 @@ function Engine.IsItemLinkUpgrade(itemLink, checkPlayerLevel, tooltipData)
     if classID ~= 2 and classID ~= 4 then
         return false
     end
-    if not invType or invType == ""
-        or invType == "INVTYPE_NON_EQUIP"
-        or invType == "INVTYPE_NON_EQUIP_IGNORE"
-        or invType == "INVTYPE_BAG"
-        or invType == "INVTYPE_BODY"
-        or invType == "INVTYPE_TABARD"
-        or invType == "INVTYPE_AMMO" then
+    if not invType or invType == "" or NON_COMBAT_EQUIP_LOCS[invType] then
         return false
     end
 
@@ -868,6 +955,8 @@ local function inferRole(weights)
     return "MELEE"
 end
 
+---@param raw string
+---@return boolean, table|string
 function Engine.ParseImportString(raw)
     if type(raw) ~= "string" then
         return false, "Empty input"
@@ -944,6 +1033,9 @@ function Engine.ParseImportString(raw)
     }
 end
 
+---@param raw string
+---@param targetScaleKey? string
+---@return boolean, string, string?
 function Engine.ImportString(raw, targetScaleKey)
     local ok, parsed = Engine.ParseImportString(raw)
     if not ok then
@@ -951,6 +1043,9 @@ function Engine.ImportString(raw, targetScaleKey)
     end
 
     local db = _G.OneGearDB
+    if not db then
+        return false, "Database not ready"
+    end
     db.userOverrides = db.userOverrides or {}
     db.customScales = db.customScales or {}
 
@@ -985,9 +1080,12 @@ function Engine.ImportString(raw, targetScaleKey)
     end
 
     Engine.InvalidateCache()
-    return true, string.format("Imported '%s' (%d stats, %d overrides)", parsed.label, parsed.statCount, parsed.overrideCount), savedKey
+    return true, string_format("Imported '%s' (%d stats, %d overrides)", parsed.label, parsed.statCount, parsed.overrideCount), savedKey
 end
 
+---@param scaleKey string
+---@param format? string
+---@return string?
 function Engine.ExportString(scaleKey, format)
     local scale = Engine.FindScale(scaleKey)
     if not scale then return nil end
@@ -995,23 +1093,23 @@ function Engine.ExportString(scaleKey, format)
     format = (format == "pawn") and "Pawn" or "OneGear"
     local parts = {}
     if format == "OneGear" then
-        table.insert(parts, "Class=" .. tostring(scale.class))
-        table.insert(parts, "Role=" .. tostring(scale.role))
+        table_insert(parts, "Class=" .. tostring(scale.class))
+        table_insert(parts, "Role=" .. tostring(scale.role))
     else
-        table.insert(parts, "Class=" .. tostring(scale.class))
+        table_insert(parts, "Class=" .. tostring(scale.class))
     end
 
     local keys = {}
     for k in pairs(scale.weights or {}) do
-        table.insert(keys, k)
+        table_insert(keys, k)
     end
-    table.sort(keys)
+    table_sort(keys)
     for _, k in ipairs(keys) do
         local v = scale.weights[k]
         if type(v) == "number" and v ~= 0 then
             local outKey = (format == "Pawn" and k == "MeleeDps") and "Dps" or k
             if format ~= "Pawn" or (k ~= "ProcDps" and k ~= "ProcHps") then
-                table.insert(parts, string.format("%s=%.4g", outKey, v))
+                table_insert(parts, string_format("%s=%.4g", outKey, v))
             end
         end
     end
@@ -1019,10 +1117,10 @@ function Engine.ExportString(scaleKey, format)
     if format == "OneGear" and _G.OneGearDB and _G.OneGearDB.userOverrides then
         for itemID, ov in pairs(_G.OneGearDB.userOverrides) do
             if ov and ov.score then
-                table.insert(parts, string.format("Item:%d=%.2f", itemID, ov.score))
+                table_insert(parts, string_format("Item:%d=%.2f", itemID, ov.score))
             end
         end
     end
 
-    return string.format('( %s: v1: "%s": %s )', format, scale.label, table.concat(parts, ", "))
+    return string_format('( %s: v1: "%s": %s )', format, scale.label, table_concat(parts, ", "))
 end

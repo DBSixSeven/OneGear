@@ -1,7 +1,18 @@
+---@type string, OneGearAddon
 local _, OG = ...
 local Engine = OG.Engine
 local Theme = OG.Theme
 local L = OG.L
+
+local ipairs = ipairs
+local tonumber = tonumber
+local math_rad = math.rad
+local math_cos = math.cos
+local math_sin = math.sin
+local math_deg = math.deg
+local math_atan2 = math.atan2
+local table_insert = table.insert
+local table_concat = table.concat
 
 local MinimapButton = {}
 OG.MinimapButton = MinimapButton
@@ -18,10 +29,34 @@ local function updateAnglePosition()
     end
     local cfg = Engine.GetConfig()
     local deg = tonumber(cfg.minimapAngle) or 220
-    local rad = math.rad(deg)
+    local rad = math_rad(deg)
     local radius = ((minimap:GetWidth() or 140) / 2) + 8
     button:ClearAllPoints()
-    button:SetPoint("CENTER", minimap, "CENTER", math.cos(rad) * radius, math.sin(rad) * radius)
+    button:SetPoint("CENTER", minimap, "CENTER", math_cos(rad) * radius, math_sin(rad) * radius)
+end
+
+local function onDragUpdate()
+    local minimap = _G.Minimap
+    if not minimap then return end
+    local mx, my = minimap:GetCenter()
+    local cx, cy = GetCursorPosition()
+    local scale = minimap:GetEffectiveScale() or 1
+    if mx and my and cx and cy then
+        local dx = (cx / scale) - mx
+        local dy = (cy / scale) - my
+        local angle = math_deg(math_atan2(dy, dx))
+        if _G.OneGearDB and _G.OneGearDB.settings then
+            _G.OneGearDB.settings.minimapAngle = angle
+        end
+        updateAnglePosition()
+    end
+end
+
+local function stopDragging(self)
+    if not isDragging then return end
+    isDragging = false
+    self:UnlockHighlight()
+    self:SetScript("OnUpdate", nil)
 end
 
 function MinimapButton.UpdatePosition()
@@ -81,8 +116,8 @@ local function createMinimapButton()
             GameTooltip:SetText("OneGear v" .. OG.VERSION, 0.90, 0.73, 0.40)
             local vis = Engine.GetVisibleScales()
             local names = {}
-            for _, s in ipairs(vis) do table.insert(names, s.label) end
-            GameTooltip:AddLine(L["Active: "] .. (#names > 0 and table.concat(names, ", ") or L["Default"]), 0.85, 0.88, 0.95, true)
+            for _, s in ipairs(vis) do table_insert(names, s.label) end
+            GameTooltip:AddLine(L["Active: "] .. (#names > 0 and table_concat(names, ", ") or L["Default"]), 0.85, 0.88, 0.95, true)
             GameTooltip:AddLine(L["Left-click: Open OneGear"], 0.42, 0.85, 0.60)
             GameTooltip:AddLine(L["Right-click: Stat Weight Builder"], 0.42, 0.85, 0.60)
             GameTooltip:AddLine(L["Drag: Move minimap icon"], 0.65, 0.72, 0.82)
@@ -107,27 +142,11 @@ local function createMinimapButton()
         if self:GetParent() ~= _G.Minimap then return end
         isDragging = true
         self:LockHighlight()
-        self:SetScript("OnUpdate", function()
-            local mx, my = _G.Minimap:GetCenter()
-            local cx, cy = GetCursorPosition()
-            local scale = _G.Minimap:GetEffectiveScale() or 1
-            if mx and my and cx and cy then
-                local dx = (cx / scale) - mx
-                local dy = (cy / scale) - my
-                local angle = math.deg(math.atan2(dy, dx))
-                if _G.OneGearDB and _G.OneGearDB.settings then
-                    _G.OneGearDB.settings.minimapAngle = angle
-                end
-                updateAnglePosition()
-            end
-        end)
+        self:SetScript("OnUpdate", onDragUpdate)
     end)
 
-    button:SetScript("OnDragStop", function(self)
-        isDragging = false
-        self:UnlockHighlight()
-        self:SetScript("OnUpdate", nil)
-    end)
+    button:SetScript("OnDragStop", stopDragging)
+    button:SetScript("OnHide", stopDragging)
 end
 
 function MinimapButton.Initialize()

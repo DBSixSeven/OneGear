@@ -1,11 +1,25 @@
+---@type string, OneGearAddon
 local _, OG = ...
+local Compat = OG.Compat
 local L = OG.L
+
+local tonumber = tonumber
+local tostring = tostring
+local type = type
+local pcall = pcall
+local string_format = string.format
 
 local VersionCheck = {}
 OG.VersionCheck = VersionCheck
 
 local ADDON_PREFIX = "OneGear"
 local THROTTLE_SECONDS = 60
+local VALID_ECHO_CHANNELS = {
+    GUILD = true,
+    PARTY = true,
+    RAID = true,
+    INSTANCE_CHAT = true,
+}
 
 local initialized = false
 local notifiedThisSession = false
@@ -19,6 +33,9 @@ local function parseSemVer(str)
     return tonumber(maj), tonumber(min), tonumber(pat) or 0
 end
 
+---@param remoteVer string
+---@param localVer string
+---@return boolean
 function VersionCheck.IsNewerVersion(remoteVer, localVer)
     local r1, r2, r3 = parseSemVer(remoteVer)
     local l1, l2, l3 = parseSemVer(localVer)
@@ -30,8 +47,8 @@ end
 
 local function isOwnSender(sender)
     if type(sender) ~= "string" or sender == "" then return false end
-    local playerName = UnitName and UnitName("player")
-    if not playerName or playerName == "" then return false end
+    local playerName = Compat.SafeText(UnitName and UnitName("player"))
+    if not playerName then return false end
     local shortSender = sender:match("^([^%-]+)") or sender
     return shortSender == playerName
 end
@@ -40,7 +57,7 @@ local function notifyIfOutdated(remoteVer)
     if notifiedThisSession then return end
     if not VersionCheck.IsNewerVersion(remoteVer, OG.VERSION) then return end
     notifiedThisSession = true
-    print(string.format(
+    print(string_format(
         "|cff66ccffOneGear:|r " .. L["A newer version (|cff33ff66v%s|r) is available! You are running v%s — update on CurseForge or GitHub."],
         remoteVer, OG.VERSION
     ))
@@ -96,6 +113,7 @@ function VersionCheck.Broadcast()
     end
 end
 
+---@return table
 function VersionCheck.GetStatus()
     local db = _G.OneGearDB
     return {
@@ -109,9 +127,12 @@ end
 local frame = CreateFrame("Frame")
 frame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
     if event == "CHAT_MSG_ADDON" then
-        local prefix, msg, channel, sender = arg1, arg2, arg3, arg4
-        if prefix ~= ADDON_PREFIX or type(msg) ~= "string" then return end
-        if isOwnSender(sender) then return end
+        local prefix = Compat.SafeText(arg1)
+        if prefix ~= ADDON_PREFIX then return end
+        local msg = Compat.SafeText(arg2)
+        if not msg then return end
+        local sender = Compat.SafeText(arg4)
+        if sender and isOwnSender(sender) then return end
 
         local remoteVer = msg:match("^V:(%d+%.%d+%.?%d*)$")
         if not remoteVer then return end
@@ -123,7 +144,10 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
             end
             notifyIfOutdated(remoteVer)
         elseif VersionCheck.IsNewerVersion(OG.VERSION, remoteVer) then
-            sendToChannel(channel)
+            local channel = Compat.SafeText(arg3)
+            if channel and VALID_ECHO_CHANNELS[channel] then
+                sendToChannel(channel)
+            end
         end
     elseif event == "GROUP_ROSTER_UPDATE" then
         local grp = getActiveGroupChannel()

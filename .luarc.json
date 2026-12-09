@@ -1,0 +1,48 @@
+{
+  "$schema": "https://raw.githubusercontent.com/LuaLS/vscode-lua/master/setting/schema.json",
+  "runtime.version": "Lua 5.1",
+  "runtime.builtin": {
+    "coroutine": "enable",
+    "debug": "disable",
+    "io": "disable",
+    "math": "enable",
+    "os": "disable",
+    "package": "disable",
+    "string": "enable",
+    "table": "enable"
+  },
+  "workspace.ignoreDir": [
+    ".git",
+    ".github",
+    ".release",
+    "node_modules",
+    "tools"
+  ],
+  "diagnostics.globals": [
+    "OneGearDB",
+    "OneGearCharDB",
+    "OneGear_OpenOptions",
+    "SLASH_ONEGEAR1",
+    "SLASH_ONEGEAR2",
+    "WOW_PROJECT_CAMELOT",
+    "issecretvalue",
+    "Baganator",
+    "LibStub",
+    "EUI_Bags",
+    "EUI_BagsReagent",
+    "EUI_BankFrame",
+    "DaylightUI",
+    "DaylightUIQuestJournal",
+    "DaylightUIRollStack",
+    "DaylightUICharacter",
+    "PawnUI_InventoryPawnButton"
+  ],
+  "diagnostics.disable": [
+    "duplicate-set-field"
+  ],
+  "diagnostics.severity": {
+    "unused-local": "Warning",
+    "undefined-global": "Warning",
+    "redundant-parameter": "Warning"
+  }
+}

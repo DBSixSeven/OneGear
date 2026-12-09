@@ -1,9 +1,23 @@
+---@type string, OneGearAddon
 local _, OG = ...
 local Compat = OG.Compat
 local Engine = OG.Engine
 local Parser = OG.Parser
 local Theme = OG.Theme
 local L = OG.L
+
+local pairs = pairs
+local ipairs = ipairs
+local tonumber = tonumber
+local tostring = tostring
+local select = select
+local math_abs = math.abs
+local math_min = math.min
+local math_floor = math.floor
+local string_format = string.format
+local table_insert = table.insert
+local table_concat = table.concat
+local table_sort = table.sort
 
 local UI = {}
 OG.UI = UI
@@ -60,6 +74,29 @@ local function buildScalesPage(panel)
     scalesCard:SetHeight(178)
 
     local scaleRows = {}
+    local function paintScaleRow(row)
+        local key = row._ogScaleKey
+        local on = key and _G.OneGearCharDB and _G.OneGearCharDB.visibleScales and _G.OneGearCharDB.visibleScales[key] == true
+        if on then
+            row._ogFill:SetVertexColor(Theme.Color("selected"))
+            Theme.SetBorderColor(row, "accentLine")
+            row.dot:SetVertexColor(Theme.Color("success"))
+        else
+            row._ogFill:SetVertexColor(Theme.Color("inputBg"))
+            Theme.SetBorderColor(row, "separator")
+            row.dot:SetVertexColor(Theme.Color("textMuted"))
+        end
+    end
+
+    local function onScaleRowClick(self)
+        local key = self._ogScaleKey
+        if not key or not _G.OneGearCharDB then return end
+        _G.OneGearCharDB.visibleScales = _G.OneGearCharDB.visibleScales or {}
+        _G.OneGearCharDB.visibleScales[key] = not (_G.OneGearCharDB.visibleScales[key] == true)
+        paintScaleRow(self)
+        Engine.InvalidateCache()
+    end
+
     local function rebuildScaleRows()
         for _, r in ipairs(scaleRows) do r:Hide() end
         local classFile = select(1, Compat.GetPlayerClass())
@@ -87,6 +124,7 @@ local function buildScalesPage(panel)
                     row.lbl:SetJustifyH("LEFT")
                     row.lbl:SetWordWrap(false)
 
+                    row:SetScript("OnClick", onScaleRowClick)
                     scaleRows[idx] = row
                 end
                 local col = (idx > 5) and 254 or 10
@@ -94,29 +132,10 @@ local function buildScalesPage(panel)
                 row:ClearAllPoints()
                 row:SetPoint("TOPLEFT", col, -34 - rIdx * 24)
 
-                local active = charDB.visibleScales[s.scaleKey] == true
-                local tag = s.isCustom and (" |cff66ff99" .. L["[Custom]"] .. "|r") or string.format(" |cff8892a8(%s)|r", s.role)
-                row.lbl:SetText(string.format("|cff%s%s|r%s", s.colorHex, s.label, tag))
-
-                local function paintRow()
-                    local on = _G.OneGearCharDB and _G.OneGearCharDB.visibleScales and _G.OneGearCharDB.visibleScales[s.scaleKey] == true
-                    if on then
-                        row._ogFill:SetVertexColor(Theme.Color("selected"))
-                        Theme.SetBorderColor(row, "accentLine")
-                        row.dot:SetVertexColor(Theme.Color("success"))
-                    else
-                        row._ogFill:SetVertexColor(Theme.Color("inputBg"))
-                        Theme.SetBorderColor(row, "separator")
-                        row.dot:SetVertexColor(Theme.Color("textMuted"))
-                    end
-                end
-                paintRow()
-
-                row:SetScript("OnClick", function()
-                    _G.OneGearCharDB.visibleScales[s.scaleKey] = not (_G.OneGearCharDB.visibleScales[s.scaleKey] == true)
-                    paintRow()
-                    Engine.InvalidateCache()
-                end)
+                row._ogScaleKey = s.scaleKey
+                local tag = s.isCustom and (" |cff66ff99" .. L["[Custom]"] .. "|r") or string_format(" |cff8892a8(%s)|r", s.role)
+                row.lbl:SetText(string_format("|cff%s%s|r%s", s.colorHex, s.label, tag))
+                paintScaleRow(row)
                 row:Show()
             end
         end
@@ -349,6 +368,8 @@ local function buildWeightsPage(panel)
 
             local eb = Theme.CreateInput(content, 74, 20, false)
             eb:SetPoint("TOPLEFT", 136 + col, y)
+            eb.EditBox._ogStatKey = statKey
+            eb.EditBox._ogWrap = eb
             statInputs[statKey] = eb
 
             if i % 2 == 0 or i == #grp.stats then
@@ -357,7 +378,7 @@ local function buildWeightsPage(panel)
         end
         y = y - 8
     end
-    content:SetHeight(math.abs(y) + 10)
+    content:SetHeight(math_abs(y) + 10)
 
     local function getCurrentScale()
         local available = Engine.GetAvailableScales(classFile)
@@ -377,12 +398,60 @@ local function buildWeightsPage(panel)
         return available[1], available, 1
     end
 
-    local function syncEditor()
+    local syncEditor
+
+    nameBox:SetScript("OnEnterPressed", function(self)
+        self:ClearFocus()
+        local s = currentScaleRef.s
+        if s and s.isCustom then
+            Engine.UpdateCustomScaleMeta(s.scaleKey, self:GetText(), nil)
+            syncEditor()
+        end
+    end)
+    nameBox:SetScript("OnEditFocusLost", function(self)
+        Theme.SetBorderColor(nameBox, "border")
+        local s = currentScaleRef.s
+        if s and s.isCustom and self:GetText() ~= s.label then
+            Engine.UpdateCustomScaleMeta(s.scaleKey, self:GetText(), nil)
+            syncEditor()
+        end
+    end)
+
+    local function onStatEnterPressed(self)
+        self:ClearFocus()
+        local s = currentScaleRef.s
+        if s and s.isCustom and self._ogStatKey then
+            local num = tonumber(self:GetText()) or 0
+            Engine.UpdateCustomScaleWeight(s.scaleKey, self._ogStatKey, num)
+        end
+    end
+
+    local function onStatFocusLost(self)
+        if self._ogWrap then
+            Theme.SetBorderColor(self._ogWrap, "border")
+        end
+        local s = currentScaleRef.s
+        local statKey = self._ogStatKey
+        if s and s.isCustom and statKey then
+            local num = tonumber(self:GetText()) or 0
+            local cur = (s.weights and s.weights[statKey]) or 0
+            if math_abs(num - cur) > 0.0001 then
+                Engine.UpdateCustomScaleWeight(s.scaleKey, statKey, num)
+            end
+        end
+    end
+
+    for _, eb in pairs(statInputs) do
+        eb:SetScript("OnEnterPressed", onStatEnterPressed)
+        eb:SetScript("OnEditFocusLost", onStatFocusLost)
+    end
+
+    syncEditor = function()
         local s = getCurrentScale()
         currentScaleRef.s = s
         if not s then return end
         local tag = s.isCustom and ("|cff66ff99" .. L["[Custom]"] .. "|r") or ("|cff8892a8" .. L["[Built-in]"] .. "|r")
-        scaleTitle:SetText(string.format("|cff%s%s|r %s", s.colorHex, s.label, tag))
+        scaleTitle:SetText(string_format("|cff%s%s|r %s", s.colorHex, s.label, tag))
 
         local editable = s.isCustom == true
         readOnlyNote:SetShown(not editable)
@@ -392,42 +461,10 @@ local function buildWeightsPage(panel)
         roleSeg:SetAlpha(editable and 1 or 0.5)
         roleSeg:Refresh()
 
-        nameBox:SetScript("OnEnterPressed", function(self)
-            self:ClearFocus()
-            if editable then
-                Engine.UpdateCustomScaleMeta(s.scaleKey, self:GetText(), nil)
-                syncEditor()
-            end
-        end)
-        nameBox:SetScript("OnEditFocusLost", function(self)
-            Theme.SetBorderColor(nameBox, "border")
-            if editable and self:GetText() ~= s.label then
-                Engine.UpdateCustomScaleMeta(s.scaleKey, self:GetText(), nil)
-                syncEditor()
-            end
-        end)
-
         for statKey, eb in pairs(statInputs) do
             local val = s.weights and s.weights[statKey] or 0
-            eb:SetText(val ~= 0 and string.format("%.4g", val) or "0")
+            eb:SetText(val ~= 0 and string_format("%.4g", val) or "0")
             eb:SetEnabled(editable)
-            eb:SetScript("OnEnterPressed", function(self)
-                self:ClearFocus()
-                if editable then
-                    local num = tonumber(self:GetText()) or 0
-                    Engine.UpdateCustomScaleWeight(s.scaleKey, statKey, num)
-                end
-            end)
-            eb:SetScript("OnEditFocusLost", function(self)
-                Theme.SetBorderColor(eb, "border")
-                if editable then
-                    local num = tonumber(self:GetText()) or 0
-                    local cur = (s.weights and s.weights[statKey]) or 0
-                    if math.abs(num - cur) > 0.0001 then
-                        Engine.UpdateCustomScaleWeight(s.scaleKey, statKey, num)
-                    end
-                end
-            end)
         end
     end
 
@@ -787,9 +824,9 @@ local function buildImportExportPage(panel)
         if s then
             local str = Engine.ExportString(s.scaleKey, "onegear")
             editBox:SetText(str or "")
-            editBox.HighlightText(editBox)
+            editBox:HighlightText()
             editBox:SetFocus()
-            statusTxt:SetText(string.format(L["Exported '%s' (OneGear v1). Ctrl+C to copy."], s.label))
+            statusTxt:SetText(string_format(L["Exported '%s' (OneGear v1). Ctrl+C to copy."], s.label))
         end
     end)
     btnExpOG:SetPoint("LEFT", btnImport, "RIGHT", 8, 0)
@@ -799,9 +836,9 @@ local function buildImportExportPage(panel)
         if s then
             local str = Engine.ExportString(s.scaleKey, "pawn")
             editBox:SetText(str or "")
-            editBox.HighlightText(editBox)
+            editBox:HighlightText()
             editBox:SetFocus()
-            statusTxt:SetText(string.format(L["Exported '%s' (Pawn v1). Ctrl+C to copy."], s.label))
+            statusTxt:SetText(string_format(L["Exported '%s' (Pawn v1). Ctrl+C to copy."], s.label))
         end
     end)
     btnExpPawn:SetPoint("LEFT", btnExpOG, "RIGHT", 8, 0)
@@ -842,14 +879,24 @@ local function buildOverridesPage(panel)
     listCard:SetPoint("BOTTOMRIGHT", 0, 0)
 
     local rows = {}
-    local function refreshList()
+    local refreshList
+    local function onDeleteOverrideClick(self)
+        local id = self._ogItemID
+        if id and _G.OneGearDB and _G.OneGearDB.userOverrides then
+            _G.OneGearDB.userOverrides[id] = nil
+            Engine.InvalidateCache()
+            refreshList()
+        end
+    end
+
+    refreshList = function()
         for _, r in ipairs(rows) do r:Hide() end
         local ovs = (_G.OneGearDB and _G.OneGearDB.userOverrides) or {}
         local keys = {}
-        for id in pairs(ovs) do table.insert(keys, id) end
-        table.sort(keys)
+        for id in pairs(ovs) do table_insert(keys, id) end
+        table_sort(keys)
 
-        for i = 1, math.min(#keys, 9) do
+        for i = 1, math_min(#keys, 9) do
             local id = keys[i]
             local ov = ovs[id]
             local row = rows[i]
@@ -862,19 +909,16 @@ local function buildOverridesPage(panel)
                 row.txt:SetPoint("LEFT", 8, 0)
                 row.txt:SetPoint("RIGHT", -32, 0)
                 row.txt:SetJustifyH("LEFT")
-                row.del = Theme.CreateButton(row, "X", 22, 20, "danger")
+                row.del = Theme.CreateButton(row, "X", 22, 20, "danger", onDeleteOverrideClick)
                 row.del:SetPoint("RIGHT", -2, 0)
                 rows[i] = row
             end
+            row:ClearAllPoints()
             row:SetPoint("TOPLEFT", 10, -32 - (i - 1) * 26)
             row:SetPoint("TOPRIGHT", -10, -32 - (i - 1) * 26)
+            row.del._ogItemID = id
             local itemName = Compat.GetItemInfo(id) or ("Item #" .. id)
-            row.txt:SetText(string.format("[%d] %s: |cff66ff99%+.1f|r (%s)", id, itemName, ov.score or 0, ov.note or "custom"))
-            row.del:SetScript("OnClick", function()
-                _G.OneGearDB.userOverrides[id] = nil
-                Engine.InvalidateCache()
-                refreshList()
-            end)
+            row.txt:SetText(string_format("[%d] %s: |cff66ff99%+.1f|r (%s)", id, itemName, ov.score or 0, ov.note or "custom"))
             row:Show()
         end
     end
@@ -1115,6 +1159,7 @@ local function ensureWindow()
     end
 end
 
+---@param tabIndex? number
 function UI.OpenTab(tabIndex)
     ensureWindow()
     updateCharBadge()
@@ -1177,7 +1222,8 @@ function UI.RunDiag()
         end
     end
 
-    for bag = 0, 4 do
+    local maxBag = NUM_BAG_SLOTS or 4
+    for bag = 0, maxBag do
         local n = Compat.GetContainerNumSlots(bag)
         for slot = 1, n do
             local link = Compat.GetContainerItemLink(bag, slot)
@@ -1215,7 +1261,8 @@ local function runArrowsDiag()
 
     local level = Compat.GetPlayerLevel()
     local gearCount = 0
-    for bag = 0, 4 do
+    local maxBag = NUM_BAG_SLOTS or 4
+    for bag = 0, maxBag do
         local n = Compat.GetContainerNumSlots(bag)
         for slot = 1, n do
             local link = Compat.GetContainerItemLink(bag, slot)
@@ -1250,7 +1297,7 @@ local function runArrowsDiag()
         end
     end
     if gearCount == 0 then
-        print("  (No weapons or armor found in bags 0-4.)")
+        print(string_format("  (No weapons or armor found in bags 0-%d.)", maxBag))
     end
 end
 
@@ -1283,48 +1330,53 @@ function UI.RegisterSlashCommands()
                 UI.ToggleOptions()
             end
         elseif cmd == "detail" or cmd == "details" then
-            local cur = _G.OneGearDB.settings.detailedBreakdown
-            _G.OneGearDB.settings.detailedBreakdown = not cur
-            Engine.InvalidateCache(true)
-            printMsg(L["Detailed tooltip breakdown: "] .. (_G.OneGearDB.settings.detailedBreakdown and L["ON"] or L["OFF"]))
+            local db = _G.OneGearDB
+            if db and db.settings then
+                db.settings.detailedBreakdown = not db.settings.detailedBreakdown
+                Engine.InvalidateCache(true)
+                printMsg(L["Detailed tooltip breakdown: "] .. (db.settings.detailedBreakdown and L["ON"] or L["OFF"]))
+            end
         elseif cmd == "diag" then
             UI.RunDiag()
         elseif cmd == "scale" then
             local classFile = select(1, Compat.GetPlayerClass())
             local key = rest and rest:lower() or ""
             local target = Engine.FindScale(classFile .. ":" .. key, classFile) or Engine.FindScale(rest, classFile)
-            if target then
+            if target and _G.OneGearCharDB then
+                _G.OneGearCharDB.visibleScales = _G.OneGearCharDB.visibleScales or {}
                 local vis = _G.OneGearCharDB.visibleScales
                 vis[target.scaleKey] = not vis[target.scaleKey]
                 Engine.InvalidateCache()
-                printMsg(string.format(L["Scale '%s': %s"], target.label, vis[target.scaleKey] and L["ENABLED"] or L["DISABLED"]))
+                printMsg(string_format(L["Scale '%s': %s"], target.label, vis[target.scaleKey] and L["ENABLED"] or L["DISABLED"]))
             else
                 local names = {}
                 for _, s in ipairs(Engine.GetAvailableScales(classFile)) do
-                    table.insert(names, s.key)
+                    table_insert(names, s.key)
                 end
-                printMsg(L["Available scales: "] .. table.concat(names, ", "))
+                printMsg(L["Available scales: "] .. table_concat(names, ", "))
             end
         elseif cmd == "override" then
+            local db = _G.OneGearDB
             local sub, arg2 = rest:match("^(%S+)%s*(.*)$")
             if sub == "clear" then
                 local id = tonumber(arg2)
-                if id and _G.OneGearDB.userOverrides then
-                    _G.OneGearDB.userOverrides[id] = nil
+                if id and db and db.userOverrides then
+                    db.userOverrides[id] = nil
                     Engine.InvalidateCache()
-                    printMsg(string.format(L["Cleared override for item %d"], id))
+                    printMsg(string_format(L["Cleared override for item %d"], id))
                 end
             else
                 local idStr, scoreStr, note = rest:match("^(%d+)%s+(%-?%d+%.?%d*)%s*(.*)$")
                 local id, sc = tonumber(idStr), tonumber(scoreStr)
-                if id and sc then
-                    _G.OneGearDB.userOverrides[id] = {
+                if id and sc and db then
+                    db.userOverrides = db.userOverrides or {}
+                    db.userOverrides[id] = {
                         score = sc,
                         note = (note ~= "" and note) or L["User override"],
                         replaceHeuristics = true,
                     }
                     Engine.InvalidateCache()
-                    printMsg(string.format(L["Set override [%d] = %+.1f (%s)"], id, sc, _G.OneGearDB.userOverrides[id].note))
+                    printMsg(string_format(L["Set override [%d] = %+.1f (%s)"], id, sc, db.userOverrides[id].note))
                 else
                     printMsg("Usage: /og override <itemID> <score> [note]  OR  /og override clear <itemID>")
                 end
@@ -1333,13 +1385,13 @@ function UI.RegisterSlashCommands()
             local classFile = select(1, Compat.GetPlayerClass())
             local vis = Engine.GetVisibleScales()
             local labels = {}
-            for _, s in ipairs(vis) do table.insert(labels, s.label) end
+            for _, s in ipairs(vis) do table_insert(labels, s.label) end
             local curatedCount = 0
-            for _ in pairs(OG.Data.Overrides or {}) do curatedCount = curatedCount + 1 end
+            for _ in pairs((OG.Data and OG.Data.Overrides) or {}) do curatedCount = curatedCount + 1 end
             local customCount = 0
-            for _ in pairs(_G.OneGearDB.userOverrides or {}) do customCount = customCount + 1 end
-            printMsg(string.format("v%s | Flavor=%s | Class=%s | Band=%s | Active=[%s] | Overrides=%d curated, %d custom",
-                OG.VERSION, Compat.FLAVOR, classFile, Engine.GetBand(), table.concat(labels, ", "), curatedCount, customCount))
+            for _ in pairs((_G.OneGearDB and _G.OneGearDB.userOverrides) or {}) do customCount = customCount + 1 end
+            printMsg(string_format("v%s | Flavor=%s | Class=%s | Band=%s | Active=[%s] | Overrides=%d curated, %d custom",
+                OG.VERSION, Compat.FLAVOR, classFile, Engine.GetBand(), table_concat(labels, ", "), curatedCount, customCount))
         else
             printMsg("Commands:")
             print("  /og - Open OneGear window")
