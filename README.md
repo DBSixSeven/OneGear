@@ -1,105 +1,74 @@
-<p align="center">
-  <img src="Textures/Logo_CurseForge.png" alt="OneGear Logo" width="220" />
-</p>
+![OneGear Logo](Textures/Logo_CurseForge.png)
 
-<h1 align="center">OneGear</h1>
+# OneGear
 
-<p align="center">
-  <strong>Standalone Gear Advisor for World of Warcraft: Forever & Retail (Midnight)</strong><br/>
-  <em>Know every upgrade at a glance — base stats, trinket procs, absorb shields, on-use cooldowns, and set bonuses scored automatically from level 1 to max level.</em>
-</p>
+**Standalone Gear Advisor for World of Warcraft: Forever & Retail (Midnight)**  
+*Supports Retail (Midnight) and WoW Forever in one lightweight package — zero external dependencies.*
 
 ---
 
-## Why OneGear?
+### Why OneGear?
 
-Linear stat-weight addons only see raw Strength, Intellect, or Agility — leaving you guessing on **trinkets**, **weapon procs**, **on-use cooldowns**, and **set bonuses**.
+Linear stat-weight addons only count basic stats — leaving you guessing on **trinkets**, **weapon procs**, **on-use cooldowns**, and **set bonuses**.
 
-**OneGear** reads item tooltips live in-game, pairs **WoWSims Forever** simulation-derived weights and **Retail** baseline weights with a smart proc & on-use heuristic engine, and gives you a single clean upgrade percentage everywhere you look for gear — with zero external addon dependencies.
+**OneGear** scans item tooltips live in-game, pairs **WoWSims Forever** simulation weights and **Retail** baseline weights with a built-in proc, absorb, and on-use heuristic engine, and shows a single clean upgrade percentage everywhere you look for gear.
 
 ---
 
-## Core Features
+### Core Features
 
-### Instant Tooltip Verdicts
-- **Clean by Default:** Hover over any item to see only what matters — your active spec scale, a crisp green arrow, and the exact percentage upgrade (for example, `+6.4% upgrade`).
-- **Full Math on Shift:** Hold **Shift** anytime to inspect the exact **Total Score**, **Base**, **Effect**, and **Set** breakdown, the equipped baseline comparison, the active level bracket, and every proc or cooldown calculation line by line.
-- **Automatic Spec Tracking & Multi-Spec Compare:** Automatically follows your active specialization on **Retail**, or lets you enable multiple specs (such as Tank + DPS, or Retribution + Holy) simultaneously on **Forever**.
+- **Clean Tooltip Verdicts:** Hover any item for your active spec scale, a green upgrade arrow, and the exact percentage gain (for example, **+6.4% upgrade**). Hold **Shift** anytime for full **Base / Effect / Set** math, equipped baseline score, and active level bracket.
+- **Automatic Spec Tracking & Multi-Spec Compare:** Automatically follows your active specialization on **Retail**, or lets you compare multiple specs (e.g., Tank + DPS, or Retribution + Holy) simultaneously on **WoW Forever**.
+- **Procs, Trinkets, Relics & Set Bonuses:** Evaluates `Use:` stat/damage/heal/absorb cooldowns, `Chance on hit:` & `Equip:` procs, extra-attack swings, reactive damage, Relic/spell-specific bonuses, and completing or breaking **Set Bonuses**.
+- **Curated Forever Overrides + Patch Safety:** Includes Forever-verified tuning for iconic trinkets and proc weapons (*Hand of Justice*, *Briarwood Reed*, *Blackhand's Breadth*, *Diamond Flask*, *Mind Quickening Gem*, Naxxramas trinkets) — automatically detecting tooltip changes (`[Est*]`) so stale data never misleads you.
+- **5 Smart Leveling Brackets per Flavor:** Automatically adjusts stat priorities from level 1 to max level across all classes and specs (including **Demon Hunter Devourer** & **Evoker** on Retail).
 
-### Beyond Raw Stat Weights: Procs, Trinkets, Relics & Set Bonuses
-- **Live Effect Scoring:** Evaluates `Use:` stat buffs, direct damage/healing/mana cooldowns, absorb shields, `Chance on hit:` / `Equip:` procs, extra-attack swings, reactive damage, and **Relic / spell-specific bonuses** (Druid Idols, Paladin Librams, Shaman Totems, cost reductions, ability damage/healing/crit/AP, and duration) directly from tooltip text.
-- **Set Bonus Awareness:** Automatically adds the value of activating a new set bonus and subtracts the penalty if equipping an item would break a set bonus you are already wearing.
-- **Curated Forever Overrides + Patch Safety:** Includes Forever-verified tuning for iconic Classic & Forever trinkets and proc weapons (such as *Hand of Justice*, *Briarwood Reed*, *Blackhand's Breadth*, *Diamond Flask*, *Mind Quickening Gem*, and Naxxramas trinkets). If a future patch changes an item's tooltip wording, OneGear detects the change automatically and falls back to live heuristic math (`[Est*]`) instead of trusting stale numbers.
+---
 
-### Smart Leveling From 1 to Max Level
-OneGear adapts automatically to your game client and character level across **5 automatic level brackets**:
-- **WoW Forever (1–60):** `1–19` · `20–39` · `40–49` · `50–59` · `Level 60` — early brackets prioritize weapon/wand DPS, Stamina, Armor, and Spirit/mana sustain; mid-to-late brackets ramp Hit, Expertise, Crit, and Haste toward level-60 WoWSims Forever raiding weights.
-- **Retail / Midnight (1–90):** `1–29` · `30–59` · `60–69` · `70+` · `Max Level` — supports Mastery, Versatility, Leech, Avoidance, Speed, gem sockets, Demon Hunter *(incl. Devourer)*, Evoker, Death Knight, Monk, Fury Titan's Grip 2H dual-wielding, and Retail armor-tier checks.
+### Smart Leveling Brackets
+
+OneGear automatically scales your stat priorities across **5 progressive brackets** tailored to each game version:
+
+#### Retail (Midnight) — All 13 Classes / 40 Specs
+
+| Bracket | Level Range | Focus & Progression |
+| :--- | :--- | :--- |
+| **Bracket 1** | **1–29** | Weapon/spell throughput, Primary Stat & Stamina |
+| **Bracket 2** | **30–59** | Early secondary stat scaling & core rotation smoothing |
+| **Bracket 3** | **60–69** | Mid-game transition & specialization stat ramp |
+| **Bracket 4** | **70+** | Late-expansion leveling, Hero Talents & secondary tuning |
+| **Bracket 5** | **Max Level** | Endgame **Midnight** baseline weights, trinkets & set bonuses |
+
+#### WoW Forever — Level 1 to 60
+
+| Bracket | Level Range | Focus & Progression |
+| :--- | :--- | :--- |
+| **Bracket 1** | **1–19** | Weapon/wand DPS, Stamina, Armor, Spirit & mana sustain |
+| **Bracket 2** | **20–39** | Early stat scaling & core survivability/throughput |
+| **Bracket 3** | **40–49** | Mid-game transition & secondary stat ramp |
+| **Bracket 4** | **50–59** | Pre-raid tuning & hit/crit/haste build-up |
+| **Bracket 5** | **60** | Level-60 **WoWSims Forever** raiding weights |
+
+---
 
 ### Green Upgrade Arrows Everywhere
-Never miss an upgrade while questing, looting, or clearing bags:
+
 - **Bags:** Blizzard default bags, **BetterBags**, **EllesmereUIBags**, **DaylightUI Bags**, and **Baganator**
-- **Quest Rewards:** Instant upgrade arrows on Blizzard quest dialogs/logs and **DaylightUI** quest windows & journal
-- **Vendors:** Spot merchant upgrades before buying (Blizzard & **DaylightUI** vendor UI)
-- **Loot Windows:** Highlight drops the moment a boss or chest opens
-- **Need / Greed Rolls:** Upgrade arrows right on Blizzard and **DaylightUI** group loot roll frames
-- Customize minimum upgrade % threshold, arrow size, corner position (`TL` / `TR` / `BL` / `BR`), and level-requirement filtering (offhands also compare against equipped two-handed weapons when you cannot dual-wield 2Hs).
-
-### Full Weight Builder & Pawn / Raidbots Compatibility
-- **In-Game Weight Editor:** Create, clone, rename, and delete custom scales, or adjust any individual stat weight live.
-- **Import & Export:** Paste **Pawn v1**, **Raidbots**-formatted Pawn strings, or **OneGear v1** stat strings directly with live validation preview, or export your custom OneGear scales to share.
-- **Custom Item Overrides:** Override or fine-tune any specific item ID with your own bonus EP value and note.
-
-### Modern Dark UI & Quick Access
-- Minimalist control window with **Dusk**, **Night**, and **Graphite** color schemes.
-- **Minimap Button** (draggable, toggleable, and compatible with both Blizzard's minimap and minimap collectors like **EllesmereUIMinimap**).
-- **Character Window Button** positioned cleanly on Blizzard's Character frame and docked neatly in **DaylightUI's** Character footer (`Auto`, `Left`, `Right`, or `Off`).
-- Also accessible from **Game Menu → Settings → AddOns → OneGear** and the Minimap Addon Compartment.
-- **Automatic Update Alerts:** Silently exchanges version checks with guild, party, and raid peers and notifies you once per session when a newer OneGear version is available.
-- **Full Multi-Language Support:** Works natively across all 11 WoW client languages (**English**, **German**, **French**, **Spanish**, **Portuguese**, **Italian**, **Russian**, **Korean**, **Simplified Chinese**, and **Traditional Chinese**) with translated UI, tooltips, and language-independent gear & effect scoring.
+- **Quest Rewards & Vendors:** Blizzard frames and **DaylightUI** dialogs/journal
+- **Loot & Group Rolls:** Loot slots plus Blizzard & **DaylightUI** Need/Greed roll cards
+- **Smart Weapon & Armor Rules:** Enforces Retail armor specializations, Fury Titan's Grip 2H dual-wielding, and compares offhands against equipped 2H weapons when dual-wielding isn't available
 
 ---
 
-## Supported Classes & Specs
+### Customization, UI & Languages
 
-- **Warrior:** Arms · Fury · Protection
-- **Paladin:** Retribution · Protection · Holy *(+ Forever Shockadin)*
-- **Hunter:** Beast Mastery · Marksmanship · Survival
-- **Rogue:** Assassination · Combat / Outlaw · Subtlety
-- **Priest:** Discipline · Holy · Shadow
-- **Death Knight** *(Retail)*: Blood · Frost · Unholy
-- **Shaman:** Elemental · Enhancement · Restoration *(+ Forever Enhancement Tank)*
-- **Mage:** Frost · Fire · Arcane *(+ Forever Battle Mage)*
-- **Warlock:** Affliction · Demonology · Destruction
-- **Monk** *(Retail)*: Brewmaster · Mistweaver · Windwalker
-- **Druid:** Balance · Feral / Feral Cat · Bear *(Forever)* / Guardian *(Retail)* · Restoration
-- **Demon Hunter** *(Retail)*: Havoc · Vengeance · Devourer
-- **Evoker** *(Retail)*: Devastation · Preservation · Augmentation
+- **In-Game Weight Builder & Pawn/Raidbots Strings:** Create/clone/edit scales live, import/export **Pawn v1** (including Raidbots strings) or **OneGear v1** strings, and add custom per-item EP overrides.
+- **Minimap & Character Access:** Draggable **Minimap Icon** (compatible with Blizzard's minimap and minimap collectors like **EllesmereUIMinimap**), **Character Window Button** (with **DaylightUI** footer docking), Addon Compartment, Blizzard Settings, and `/og` slash commands (`Dusk`, `Night`, and `Graphite` themes).
+- **Peer Update Alerts & All 11 Client Languages:** Full translations and locale-independent scoring across English, German, French, Spanish (`esES`/`esMX`), Portuguese, Italian, Russian, Korean, Simplified Chinese, and Traditional Chinese.
 
 ---
 
-## Quick Start & Slash Commands
-
-Type **`/og`** in chat (or click the **Minimap Icon** or **OneGear** button on your Character Window) to get started.
-
-| Command | Action |
-| :--- | :--- |
-| `/og` | Open the OneGear options window |
-| `/og weights` | Open the custom scale & stat-weight editor |
-| `/og import` | Open the Pawn / OneGear string importer & exporter |
-| `/og ui` | Open arrows, minimap icon, character button & theme settings |
-| `/og settings` | Open the Blizzard AddOn Settings panel |
-| `/og scale <name>` | Quickly toggle or activate a spec scale |
-| `/og detail` | Toggle detailed math breakdown on tooltips |
-| `/og arrows` | Check arrow hook diagnostics across bags & roll frames |
-| `/og override` | Manage custom item ID score overrides |
-| `/og diag` | Scan equipped & bag gear for any unrecognized tooltip lines |
-| `/og test` | Print active flavor, spec, level band & override summary |
-
----
-
-<details>
-<summary><strong>Developer & Contributor Info</strong> (Architecture, Syncing Forever Data, License)</summary>
+## Developer & Contributor Info (Architecture, Syncing Forever Data, License)
 
 ### Architecture
 
@@ -160,5 +129,3 @@ node tools/check_item_changes.js --no-write
 ### License
 
 Licensed under the [GNU General Public License v3.0](LICENSE).
-
-</details>
