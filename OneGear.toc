@@ -1,4 +1,4 @@
-## Interface: 120107, 120105, 16001
+## Interface: 120200, 16001
 ## Title: OneGear
 ## Notes: Standalone gear evaluator with stat weights, proc & on-use heuristics, set bonuses, upgrade arrows, and curated overrides.
 ## Notes-deDE: Eigenständiger Ausrüstungsberater mit Attributgewichten, Proc-/Benutzungs-Heuristiken, Setboni und Upgrade-Pfeilen.
@@ -11,7 +11,7 @@
 ## Notes-koKR: 능력치 가중치, 발동/사용 효과, 세트 보너스 및 업그레이드 화살표를 지원하는 독립형 장비 평가 애드온입니다.
 ## Notes-zhCN: 独立装备评估插件，支持属性权重、触发与主动饰品评估、套装效果加成及升级箭头提示。
 ## Notes-zhTW: 獨立裝備評估插件，支援屬性權重、觸發與主動飾品評估、套裝效果加成及升級箭頭提示。
-## Author: OneGear
+## Author: Caradon
 ## Version: 1.1.4
 ## X-Website: https://github.com/DBSixSeven/OneGear
 ## X-License: GPLv3
