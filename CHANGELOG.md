@@ -1,5 +1,8 @@
 # OneGear Changelog
 
+## 1.1.4
+- **Automated CurseForge & Wago Publishing:** Integrated direct CurseForge (`OneGear-vX.Y.Z.zip`) and Wago Addons (`L6Jb496v`) release publishing via `BigWigsMods/packager@v2`.
+
 ## 1.1.3
 - **100% Native Blizzard UI:** Replaced OneGear's custom dark theme (`UI/Theme.lua`) with native Blizzard frames and controls (`ButtonFrameTemplate`, `PanelTabButtonTemplate`, `MinimalSliderWithSteppersTemplate`, `WowStyle1DropdownTemplate`, `UICheckButtonTemplate`, `InputBoxTemplate`, `InsetFrameTemplate`, and `UIPanelButtonTemplate`) across `/og` and the Character Window button so OneGear matches Blizzard's native UI and automatically inherits skinning from ElvUI, DaylightUI, EllesmereUI, Aurora, and Skinner.
 - **Native Blizzard AddOn Settings:** Migrated **Settings → AddOns → OneGear** to `Settings.RegisterVerticalLayoutCategory` with native checkboxes, sliders, dropdowns, section headers, search indexing, and Defaults support.
