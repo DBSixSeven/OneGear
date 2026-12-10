@@ -20,7 +20,6 @@
 ---@field minUpgradePercent? number
 ---@field arrowCorner? string
 ---@field arrowScale? number
----@field uiTheme? string
 ---@field charButtonPosition? string
 ---@field showMinimapButton? boolean
 ---@field minimapAngle? number
@@ -137,7 +136,7 @@
 ---@field Tooltip? table
 ---@field UpgradeArrows? table
 ---@field VersionCheck? table
----@field Theme? table
+---@field LOGO_TEXTURE string
 ---@field UI? table
 ---@field CharacterButton? table
 ---@field MinimapButton? table
@@ -157,7 +156,8 @@ local string_sub = string.sub
 local string_match = string.match
 
 OG.ADDON_NAME = ADDON_NAME
-OG.VERSION = "1.1.2"
+OG.VERSION = "1.1.3"
+OG.LOGO_TEXTURE = "Interface\\AddOns\\OneGear\\Textures\\Logo"
 
 local Compat = {}
 OG.Compat = Compat

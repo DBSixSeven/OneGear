@@ -63,7 +63,7 @@ OneGear automatically scales your stat priorities across **5 progressive bracket
 ### Customization, UI & Languages
 
 - **In-Game Weight Builder & Pawn/Raidbots Strings:** Create/clone/edit scales live, import/export **Pawn v1** (including Raidbots strings) or **OneGear v1** strings, and add custom per-item EP overrides.
-- **Minimap & Character Access:** Draggable **Minimap Icon** (compatible with Blizzard's minimap and minimap collectors like **EllesmereUIMinimap**), **Character Window Button** (with **DaylightUI** footer docking), Addon Compartment, Blizzard Settings, and `/og` slash commands (`Dusk`, `Night`, and `Graphite` themes).
+- **Native Blizzard UI & Quick Access:** Built with 100% native Blizzard frames & controls (`ButtonFrameTemplate`, native tabs, dropdowns, sliders, and checkboxes) so it automatically inherits skinning from **ElvUI**, **DaylightUI**, **EllesmereUI**, **Aurora**, and **Skinner** — accessible via the draggable **Minimap Icon**, **Character Window Button** (with **DaylightUI** footer docking), Addon Compartment, Blizzard Settings, and `/og` slash commands.
 - **Peer Update Alerts & All 11 Client Languages:** Full translations and locale-independent scoring across English, German, French, Spanish (`esES`/`esMX`), Portuguese, Italian, Russian, Korean, Simplified Chinese, and Traditional Chinese.
 
 ---
@@ -95,11 +95,10 @@ OneGear/
 │   ├── UpgradeArrows.lua     # Blizzard, BetterBags, EllesmereUIBags, DaylightUI & Baganator overlays
 │   └── VersionCheck.lua      # Guild/group peer-to-peer update notifier
 ├── UI/
-│   ├── Theme.lua             # Dusk / Night / Graphite color tokens & widgets
-│   ├── Options.lua           # Main configuration frame
-│   ├── CharacterButton.lua   # Character window quick-access button
+│   ├── Options.lua           # Native Blizzard configuration window
+│   ├── CharacterButton.lua   # Native Character window quick-access button
 │   ├── MinimapButton.lua     # Draggable circular minimap button
-│   └── BlizzardSettings.lua  # Blizzard Settings panel & Addon Compartment
+│   └── BlizzardSettings.lua  # Native Blizzard Settings panel & Addon Compartment
 └── tools/
     ├── curated_items.json       # Curated Forever items manifest
     ├── forever_db_snapshot.json # Baseline snapshot for Forever item diffing

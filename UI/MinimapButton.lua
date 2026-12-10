@@ -1,7 +1,6 @@
 ---@type string, OneGearAddon
 local _, OG = ...
 local Engine = OG.Engine
-local Theme = OG.Theme
 local L = OG.L
 
 local ipairs = ipairs
@@ -98,7 +97,7 @@ local function createMinimapButton()
     local icon = button:CreateTexture(nil, "ARTWORK")
     icon:SetSize(20, 20)
     icon:SetPoint("CENTER", 0, 0)
-    icon:SetTexture((Theme and Theme.LOGO_TEXTURE) or "Interface\\AddOns\\OneGear\\Textures\\Logo")
+    icon:SetTexture(OG.LOGO_TEXTURE or "Interface\\AddOns\\OneGear\\Textures\\Logo")
     icon:SetTexCoord(0, 1, 0, 1)
     button.icon = icon
 

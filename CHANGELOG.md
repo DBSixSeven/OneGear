@@ -1,5 +1,9 @@
 # OneGear Changelog
 
+## 1.1.3
+- **100% Native Blizzard UI:** Replaced OneGear's custom dark theme (`UI/Theme.lua`) with native Blizzard frames and controls (`ButtonFrameTemplate`, `PanelTabButtonTemplate`, `MinimalSliderWithSteppersTemplate`, `WowStyle1DropdownTemplate`, `UICheckButtonTemplate`, `InputBoxTemplate`, `InsetFrameTemplate`, and `UIPanelButtonTemplate`) across `/og` and the Character Window button so OneGear matches Blizzard's native UI and automatically inherits skinning from ElvUI, DaylightUI, EllesmereUI, Aurora, and Skinner.
+- **Native Blizzard AddOn Settings:** Migrated **Settings → AddOns → OneGear** to `Settings.RegisterVerticalLayoutCategory` with native checkboxes, sliders, dropdowns, section headers, search indexing, and Defaults support.
+
 ## 1.1.2
 - **Taint-Free Bag & Tooltip State:** Moved all internal upgrade-arrow and tooltip-render tracking off Blizzard, EllesmereUIBags, and DaylightUI frames into weak-keyed tables (`__mode = "k"`), preventing secure `ItemButton` taint.
 - **Retail Midnight & Forever API Hardening:** Replaced deprecated Blizzard XML templates (`InterfaceOptionsCheckButtonTemplate`, `OptionsSliderTemplate`) in Blizzard AddOn Settings with `UICheckButtonTemplate` and custom-rendered sliders, added `Compat.SafeText` secret-value guards on `CHAT_MSG_ADDON` version broadcasts, fixed `PLAYER_LEVEL_UP` level-bracket detection, and skipped redundant `tooltip:Show()` calls under `TooltipDataProcessor`.

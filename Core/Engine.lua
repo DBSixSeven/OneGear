@@ -115,7 +115,6 @@ Engine.DEFAULT_SETTINGS = {
     arrowCorner = "top_left",
     arrowScale = 1.1,
     -- Interface & Character Button
-    uiTheme = "dusk",
     charButtonPosition = "auto",
     showMinimapButton = true,
     minimapAngle = 220,

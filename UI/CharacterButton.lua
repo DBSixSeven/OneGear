@@ -1,11 +1,9 @@
 ---@type string, OneGearAddon
 local _, OG = ...
 local Engine = OG.Engine
-local Theme = OG.Theme
 local L = OG.L
 
 local ipairs = ipairs
-local type = type
 local math_max = math.max
 local table_insert = table.insert
 local table_concat = table.concat
@@ -66,7 +64,7 @@ function CharacterButton.UpdatePosition()
         button:SetFrameLevel(math_max((duiSets:GetFrameLevel() or 1) + 2, (parent:GetFrameLevel() or 1) + 6))
         button:SetPoint("RIGHT", duiSets, "LEFT", -10, 0)
     else
-        button:SetSize(84, 22)
+        button:SetSize(76, 22)
         button:SetFrameLevel((parent:GetFrameLevel() or 1) + 6)
         if side == "left" then
             if _G.CharacterWristSlot then
@@ -91,46 +89,27 @@ local function createButton()
     local parent = _G.PaperDollItemsFrame or _G.PaperDollFrame
     if not parent then return end
 
-    button = CreateFrame("Button", "OneGearCharacterButton", parent)
-    button:SetSize(84, 22)
+    button = CreateFrame("Button", "OneGearCharacterButton", parent, "UIPanelButtonTemplate")
+    button:SetSize(76, 22)
     button:SetFrameLevel((parent:GetFrameLevel() or 1) + 6)
     button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-
-    Theme.Fill(button, "panel")
-    Theme.Border(button, "accentLine", 1)
-
-    local icon = button:CreateTexture(nil, "ARTWORK")
-    icon:SetSize(16, 16)
-    icon:SetPoint("LEFT", 4, 0)
-    icon:SetTexture(Theme.LOGO_TEXTURE)
-
-    local lbl = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    lbl:SetPoint("LEFT", icon, "RIGHT", 4, 0)
-    lbl:SetText("OneGear")
-    Theme.ColorText(lbl, "text")
+    button:SetText("OneGear")
 
     button:SetScript("OnEnter", function(self)
-        self._ogFill:SetVertexColor(Theme.Color("panelAlt"))
-        Theme.SetBorderColor(self, "accent")
-        lbl:SetTextColor(Theme.Color("accent"))
-
         if GameTooltip then
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:SetText("OneGear v" .. OG.VERSION, 0.90, 0.73, 0.40)
+            GameTooltip:SetText("OneGear v" .. OG.VERSION, 1, 0.82, 0)
             local vis = Engine.GetVisibleScales()
             local names = {}
             for _, s in ipairs(vis) do table_insert(names, s.label) end
-            GameTooltip:AddLine(L["Active: "] .. (#names > 0 and table_concat(names, ", ") or L["Default"]), 0.85, 0.88, 0.95, true)
-            GameTooltip:AddLine(L["Left-click: Open OneGear"], 0.42, 0.85, 0.60)
-            GameTooltip:AddLine(L["Right-click: Stat Weight Builder"], 0.42, 0.85, 0.60)
+            GameTooltip:AddLine(L["Active: "] .. (#names > 0 and table_concat(names, ", ") or L["Default"]), 1, 1, 1, true)
+            GameTooltip:AddLine(L["Left-click: Open OneGear"], 0.25, 1, 0.25)
+            GameTooltip:AddLine(L["Right-click: Stat Weight Builder"], 0.25, 1, 0.25)
             GameTooltip:Show()
         end
     end)
 
-    button:SetScript("OnLeave", function(self)
-        self._ogFill:SetVertexColor(Theme.Color("panel"))
-        Theme.SetBorderColor(self, "accentLine")
-        lbl:SetTextColor(Theme.Color("text"))
+    button:SetScript("OnLeave", function()
         if GameTooltip then GameTooltip:Hide() end
     end)
 
