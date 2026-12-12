@@ -132,18 +132,18 @@
 ---@field SettingsCategoryID? number
 ---@field Compat table
 ---@field L table<string, string>
----@field Data? table
----@field Parser? table
----@field Heuristics? table
----@field Engine? table
----@field Tooltip? table
----@field UpgradeArrows? table
----@field VersionCheck? table
+---@field Data table
+---@field Parser table
+---@field Heuristics table
+---@field Engine table
+---@field Tooltip table
+---@field UpgradeArrows table
+---@field VersionCheck table
 ---@field LOGO_TEXTURE string
----@field UI? table
----@field CharacterButton? table
----@field MinimapButton? table
----@field BlizzardSettings? table
+---@field UI table
+---@field CharacterButton table
+---@field MinimapButton table
+---@field BlizzardSettings table
 
 ---@type string, OneGearAddon
 local ADDON_NAME, OG = ...
@@ -159,7 +159,7 @@ local string_sub = string.sub
 local string_match = string.match
 
 OG.ADDON_NAME = ADDON_NAME
-OG.VERSION = "1.1.5"
+OG.VERSION = "1.1.6"
 OG.LOGO_TEXTURE = "Interface\\AddOns\\OneGear\\Textures\\Logo"
 
 local Compat = {}
@@ -194,7 +194,8 @@ Compat.USES_TOOLTIP_PROCESSOR = (
 -- Bind WoW C_* / legacy globals once at load time for zero-branch hot-path dispatch
 local apiGetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 local apiGetItemInfoInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
-local apiGetItemStats = (C_Item and C_Item.GetItemStats) or GetItemStats
+local apiModernGetItemStats = C_Item and C_Item.GetItemStats
+local apiLegacyGetItemStats = GetItemStats
 local apiGetDetailedItemLevelInfo = (C_Item and C_Item.GetDetailedItemLevelInfo) or GetDetailedItemLevelInfo
 local apiGetContainerNumSlots = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots
 local apiGetContainerItemLink = (C_Container and C_Container.GetContainerItemLink) or GetContainerItemLink
@@ -247,8 +248,10 @@ end
 ---@param statTable? table
 ---@return table
 function Compat.GetItemStats(itemLink, statTable)
-    if apiGetItemStats then
-        return apiGetItemStats(itemLink, statTable)
+    if apiModernGetItemStats then
+        return apiModernGetItemStats(itemLink) or (statTable or {})
+    elseif apiLegacyGetItemStats then
+        return apiLegacyGetItemStats(itemLink, statTable) or (statTable or {})
     end
     return statTable or {}
 end
@@ -257,7 +260,8 @@ end
 ---@return number?
 function Compat.GetDetailedItemLevelInfo(item)
     if apiGetDetailedItemLevelInfo then
-        return apiGetDetailedItemLevelInfo(item)
+        local ilvl = apiGetDetailedItemLevelInfo(item)
+        return ilvl
     end
     local _, _, _, ilvl = Compat.GetItemInfo(item)
     return ilvl
@@ -504,6 +508,7 @@ local NON_COMBAT_EQUIP_LOCS = Compat.NON_COMBAT_EQUIP_LOCS
 ---@return boolean
 function Compat.IsCombatGearLink(itemLink)
     if type(itemLink) ~= "string" or itemLink == "" then return false end
+    ---@cast itemLink string
     local _, _, _, invType, _, classID = Compat.GetItemInfoInstant(itemLink)
     if classID ~= CLASS_ITEM_WEAPON and classID ~= CLASS_ITEM_ARMOR then
         return false

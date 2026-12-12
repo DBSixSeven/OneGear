@@ -9,6 +9,7 @@ local tonumber = tonumber
 local type = type
 local pcall = pcall
 local select = select
+local rawget = rawget
 local math_floor = math.floor
 local setmetatable = setmetatable
 local hooksecurefunc = hooksecurefunc
@@ -222,7 +223,8 @@ end
 -- 2. DaylightUI_Bags / Baganator corner widget integration
 local function registerBaganatorPlugin()
     if baganatorRegistered then return end
-    local bagApi = _G.Baganator and _G.Baganator.API
+    local baganator = rawget(_G, "Baganator")
+    local bagApi = baganator and baganator.API
     if type(bagApi) ~= "table" or type(bagApi.RegisterCornerWidget) ~= "function" then
         return
     end
@@ -253,7 +255,7 @@ local function registerBaganatorPlugin()
         return tex
     end
 
-    if _G.Baganator.DaylightUI then
+    if baganator.DaylightUI then
         bagApi:RegisterCornerWidget("onegear_upgrade", onUpdate, onInit, { corner = corner, priority = 0 })
         if type(bagApi.RegisterUpgradePlugin) == "function" then
             bagApi:RegisterUpgradePlugin("onegear", function(link)
@@ -302,12 +304,14 @@ end
 
 local function registerBetterBagsPlugin()
     if betterBagsRegistered then return end
-    if type(_G.LibStub) ~= "table" and type(_G.LibStub) ~= "function" then return end
-    local okAce, aceAddon = pcall(_G.LibStub, "AceAddon-3.0", true)
+    local libStub = rawget(_G, "LibStub")
+    if type(libStub) ~= "table" and type(libStub) ~= "function" then return end
+    ---@cast libStub function
+    local okAce, aceAddon = pcall(libStub, "AceAddon-3.0", true)
     if not (okAce and aceAddon and type(aceAddon.GetAddon) == "function") then return end
     local bb = aceAddon:GetAddon("BetterBags", true)
     if not (bb and type(bb.GetModule) == "function") then return end
-    local items = bb:GetModule("Items", true)
+    local items = bb:GetModule("Items", true) ---@type table
     if not (items and type(items.RegisterUpgradeProvider) == "function") then return end
 
     betterBagsRegistered = true
@@ -340,7 +344,7 @@ end
 
 local function registerEllesmereBagsPlugin()
     if ellesmereBagsRegistered then return end
-    local euiBags = _G.EUI_Bags
+    local euiBags = rawget(_G, "EUI_Bags")
     if type(euiBags) ~= "table" or type(euiBags.RegisterItemOverlayIcon) ~= "function" then
         return
     end
@@ -407,7 +411,7 @@ local function extractDaylightShopLink(tile)
 end
 
 local function updateDaylightNpcPage(page)
-    local DUI = _G.DaylightUI
+    local DUI = rawget(_G, "DaylightUI")
     local win = DUI and DUI.Npc and DUI.Npc.Window
     if not (win and page and page.stack) then return end
     local cfg = Engine.GetConfig()
@@ -425,7 +429,7 @@ local function updateDaylightShopPage(page)
 end
 
 local function updateDaylightJournalRewards()
-    local jf = _G.DaylightUIQuestJournal
+    local jf = rawget(_G, "DaylightUIQuestJournal")
     if not (jf and jf.quest and jf.quest.stack) then return end
     local cfg = Engine.GetConfig()
     local enabled = (cfg.showQuestArrows ~= false) and jf:IsShown() and jf.quest:IsShown()
@@ -493,7 +497,7 @@ local function updateQuestRewards()
     end
 
     -- DaylightUI NPC Quest Window (regular & immersive scene) + Quest Journal
-    local DUI = _G.DaylightUI
+    local DUI = rawget(_G, "DaylightUI")
     local npcWin = DUI and DUI.Npc and DUI.Npc.Window
     if npcWin then
         local f1 = npcWin.frame and npcWin.frame.pages and npcWin.frame.pages.talk
@@ -509,7 +513,7 @@ local function updateMerchantItems()
     local cfg = Engine.GetConfig()
     local enabled = (cfg.showMerchantArrows ~= false)
 
-    local DUI = _G.DaylightUI
+    local DUI = rawget(_G, "DaylightUI")
     local npcWin = DUI and DUI.Npc and DUI.Npc.Window
     local shopPage = npcWin and npcWin.frame and npcWin.frame.pages and npcWin.frame.pages.shop
     if shopPage and npcWin.frame:IsShown() and npcWin.state and npcWin.state.mode == "merchant" then
@@ -609,7 +613,7 @@ local function collectRollChildren(...)
 end
 
 local function updateDaylightRollCards()
-    local stackFrame = _G.DaylightUIRollStack
+    local stackFrame = rawget(_G, "DaylightUIRollStack")
     if stackFrame and stackFrame.GetChildren then
         collectRollChildren(stackFrame:GetChildren())
     end
@@ -646,21 +650,22 @@ function UpgradeArrows.RefreshAll()
         end
     end
 
-    if _G.Baganator and _G.Baganator.API and _G.Baganator.API.RequestItemButtonsRefresh then
-        pcall(_G.Baganator.API.RequestItemButtonsRefresh)
+    local baganator = rawget(_G, "Baganator")
+    if baganator and baganator.API and baganator.API.RequestItemButtonsRefresh then
+        pcall(baganator.API.RequestItemButtonsRefresh)
     end
     if betterBagsItemsModule and type(betterBagsItemsModule.InvalidateUpgrades) == "function" then
         pcall(betterBagsItemsModule.InvalidateUpgrades, betterBagsItemsModule, true)
     end
-    local euiBags = _G.EUI_Bags
+    local euiBags = rawget(_G, "EUI_Bags")
     if euiBags and euiBags.IsVisible and euiBags:IsVisible() and type(euiBags.RefreshInventory) == "function" then
         pcall(euiBags.RefreshInventory, euiBags)
     end
-    local euiReagent = _G.EUI_BagsReagent
+    local euiReagent = rawget(_G, "EUI_BagsReagent")
     if euiReagent and euiReagent.IsVisible and euiReagent:IsVisible() and type(euiReagent.RefreshInventory) == "function" then
         pcall(euiReagent.RefreshInventory, euiReagent)
     end
-    local euiBank = _G.EUI_BankFrame
+    local euiBank = rawget(_G, "EUI_BankFrame")
     if euiBank and euiBank.IsVisible and euiBank:IsVisible() and type(euiBank.RefreshInventory) == "function" then
         pcall(euiBank.RefreshInventory, euiBank)
     end
@@ -684,12 +689,15 @@ function UpgradeArrows.GetStatus()
         daylightNpcHooked = daylightNpcHooked,
         daylightJournalHooked = daylightJournalHooked,
         daylightRollsHooked = daylightRollsHooked,
-        isDaylightBags = (_G.Baganator and _G.Baganator.DaylightUI) == true,
+        isDaylightBags = (function()
+            local bag = rawget(_G, "Baganator")
+            return (bag and bag.DaylightUI) == true
+        end)(),
     }
 end
 
 local function hookDaylightUI()
-    local DUI = _G.DaylightUI
+    local DUI = rawget(_G, "DaylightUI")
     if not DUI then return end
 
     if not daylightNpcHooked and DUI.Npc then

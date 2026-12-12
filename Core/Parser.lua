@@ -11,6 +11,7 @@ local math_max = math.max
 local math_floor = math.floor
 local table_insert = table.insert
 local table_concat = table.concat
+local rawget = rawget
 local wipe = _G.wipe or function(t)
     for k in pairs(t) do
         t[k] = nil
@@ -232,15 +233,15 @@ for _, pair in ipairs(GLOBAL_STAT_NAMES) do
     end
 end
 
-local PAT_SPEED = formatToPattern(_G.WEAPON_SPEED, false)
-    or (_G.SPEED and formatToPattern(_G.SPEED .. " %.2f", false))
-local PAT_DPS = formatToPattern(_G.DPS_TEMPLATE, true)
-local PAT_ARMOR = formatToPattern(_G.ARMOR_TEMPLATE, true)
-local PAT_BLOCK = formatToPattern(_G.SHIELD_BLOCK_TEMPLATE, true)
-local PAT_SET_BONUS = formatToPattern(_G.ITEM_SET_BONUS_GRAY, true)
-local PAT_CD_HOUR = formatToPattern(_G.ITEM_COOLDOWN_TIME_HOUR, false)
-local PAT_CD_MIN = formatToPattern(_G.ITEM_COOLDOWN_TIME_MIN, false)
-local PAT_CD_SEC = formatToPattern(_G.ITEM_COOLDOWN_TIME_SEC, false)
+local PAT_SPEED = formatToPattern(rawget(_G, "WEAPON_SPEED"), false)
+    or (rawget(_G, "SPEED") and formatToPattern(rawget(_G, "SPEED") .. " %.2f", false))
+local PAT_DPS = formatToPattern(rawget(_G, "DPS_TEMPLATE"), true)
+local PAT_ARMOR = formatToPattern(rawget(_G, "ARMOR_TEMPLATE"), true)
+local PAT_BLOCK = formatToPattern(rawget(_G, "SHIELD_BLOCK_TEMPLATE"), true)
+local PAT_SET_BONUS = formatToPattern(rawget(_G, "ITEM_SET_BONUS_GRAY"), true)
+local PAT_CD_HOUR = formatToPattern(rawget(_G, "ITEM_COOLDOWN_TIME_HOUR"), false)
+local PAT_CD_MIN = formatToPattern(rawget(_G, "ITEM_COOLDOWN_TIME_MIN"), false)
+local PAT_CD_SEC = formatToPattern(rawget(_G, "ITEM_COOLDOWN_TIME_SEC"), false)
 
 local function buildTriggerList(globalVal, englishFallback)
     local out = {}
@@ -259,9 +260,9 @@ local function buildTriggerList(globalVal, englishFallback)
     return out
 end
 
-local TRIGGERS_USE = buildTriggerList(_G.ITEM_SPELL_TRIGGER_ONUSE, "Use")
-local TRIGGERS_EQUIP = buildTriggerList(_G.ITEM_SPELL_TRIGGER_ONEQUIP, "Equip")
-local TRIGGERS_COH = buildTriggerList(_G.ITEM_SPELL_TRIGGER_ONPROC, "Chance on hit")
+local TRIGGERS_USE = buildTriggerList(rawget(_G, "ITEM_SPELL_TRIGGER_ONUSE"), "Use")
+local TRIGGERS_EQUIP = buildTriggerList(rawget(_G, "ITEM_SPELL_TRIGGER_ONEQUIP"), "Equip")
+local TRIGGERS_COH = buildTriggerList(rawget(_G, "ITEM_SPELL_TRIGGER_ONPROC"), "Chance on hit")
 
 local function matchTriggerPrefix(line, triggers)
     if type(line) ~= "string" or line == "" then return nil end
@@ -1579,7 +1580,9 @@ function Parser.ParseItem(itemLink, tooltipData, classFile, tooltipFrame)
             -- 1. Weapon damage / DPS / Armor / Block
             if left ~= "" then
                 local d1, d2 = left:match("^(%d[%d,%s]*)%s*%-%s*(%d[%d,%s]*)%s+.*Damage$")
-                    or left:match("^(%d[%d,%s]*)%s*%-%s*(%d[%d,%s]*)%s+[^%d]+$")
+                if not (d1 and d2) then
+                    d1, d2 = left:match("^(%d[%d,%s]*)%s*%-%s*(%d[%d,%s]*)%s+[^%d]+$")
+                end
                 if d1 and d2 and not left:find("%(") and not left:find("/") then
                     parsed.minDmg = parseNumber(d1)
                     parsed.maxDmg = parseNumber(d2)
@@ -1626,7 +1629,10 @@ function Parser.ParseItem(itemLink, tooltipData, classFile, tooltipFrame)
             end
 
             if not handled and left ~= "" then
-                local reqPieces, bonusText = (PAT_SET_BONUS and left:match(PAT_SET_BONUS))
+                local reqPieces, bonusText
+                if PAT_SET_BONUS then
+                    reqPieces, bonusText = left:match(PAT_SET_BONUS)
+                end
                 if not (reqPieces and bonusText) then
                     reqPieces, bonusText = left:match("^%((%d+)%) Set: (.+)$")
                 end

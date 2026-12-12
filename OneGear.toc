@@ -12,7 +12,7 @@
 ## Notes-zhCN: 独立装备评估插件，支持属性权重、触发与主动饰品评估、套装效果加成及升级箭头提示。
 ## Notes-zhTW: 獨立裝備評估插件，支援屬性權重、觸發與主動飾品評估、套裝效果加成及升級箭頭提示。
 ## Author: Caradon
-## Version: 1.1.5
+## Version: 1.1.6
 ## X-Website: https://github.com/DBSixSeven/OneGear
 ## X-License: GPLv3
 ## X-Curse-Project-ID: 1850675

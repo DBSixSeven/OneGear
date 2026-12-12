@@ -67,7 +67,7 @@ local function createCheckRow(parent, label, desc, getter, setter, width)
     cb._ogGetter = getter
     cb._ogSetter = setter
 
-    local fs = cb.Text or cb.text
+    local fs = cb.Text or cb.text ---@type FontString?
     if not fs then
         fs = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     else
@@ -126,7 +126,7 @@ local function createNativeSlider(parent, label, minV, maxV, step, width, getter
         valTxt:SetText(fmt(val))
     end
 
-    local slider = CreateFrame("Slider", nil, holder, "MinimalSliderWithSteppersTemplate")
+    local slider = CreateFrame("Slider", nil, holder, "MinimalSliderWithSteppersTemplate") ---@type any
     slider:SetPoint("TOPLEFT", 0, -14)
     slider:SetSize(width or 260, 22)
 
@@ -1140,7 +1140,7 @@ end
 local function ensureWindow()
     if mainFrame then return end
 
-    mainFrame = CreateFrame("Frame", "OneGearOptionsFrame", UIParent, "ButtonFrameTemplate")
+    mainFrame = CreateFrame("Frame", "OneGearOptionsFrame", UIParent, "ButtonFrameTemplate") ---@type any
     mainFrame:SetSize(660, 520)
     mainFrame:SetPoint("CENTER")
     mainFrame:SetFrameStrata("HIGH")
@@ -1261,7 +1261,9 @@ function UI.OpenTab(tabIndex)
     ensureWindow()
     updateCharBadge()
     selectTab(tabIndex or 1)
-    mainFrame:Show()
+    if mainFrame then
+        mainFrame:Show()
+    end
 end
 
 function UI.ToggleOptions()

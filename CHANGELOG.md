@@ -1,22 +1,21 @@
 # OneGear Changelog
 
+## 1.1.6
+- **More Accurate Weapon & Set Bonus Scoring:** Fixed tooltip parsing for weapon damage ranges and localized set-bonus lines so DPS and set-bonus gains/breaks are evaluated reliably.
+- **Retail & Forever Reliability Fixes:** Improved item-stat fallback accuracy across Retail and WoW Forever, and cleaned up internal stat-cap and UI handling.
+
 ## 1.1.5
-- **Cap-Aware Hit & Expertise Scoring (WoW Forever):** Stops counting extra Hit% and Expertise% past your cap (factoring in equipped gear plus talent/racial bonuses, with configurable cap overrides in `/og` → **Heuristics** and **Settings → AddOns → OneGear**), and credits dropping wasted overcap Hit/Expertise for other stats.
-- **Forever Tooltip & Rating Fixes:** Fixed static `"chance to hit/crit/dodge/parry/block"` lines (such as `Equip: Improves your chance to hit by 0.9%.`) so they parse directly instead of falling back to unscaled `GetItemStats` ratings; added safe Forever fallback rating scaling (`FOREVER_RATING_DIVISOR`); fixed a color-escape typo (`|||r`) in the tooltip summary separator; and added support for `inflicting`/`causing` proc damage, `Increased <Stat> +N`, `against <Creature>` conditional bonuses, and utility effects.
-- **In-Game Gear Scanner (`/og scan` & `/og unparsed`):** Added a background item-cache scanner to verify tooltip parsing across all client gear items.
+- **Hit & Expertise Cap Awareness (WoW Forever):** Stops valuing extra Hit% and Expertise% once your equipped gear and talents reach cap, and properly rewards swapping out wasted over-cap Hit/Expertise for other stats. You can customize or disable your target caps anytime under `/og` → **Heuristics** or **Settings → AddOns → OneGear**.
+- **Accurate % Hit & Effect Tooltip Scoring:** Fixed an issue where decimal Hit% items (such as `0.9% Hit`) could be scored 10× too high or flagged as unparsed, fixed a stray `|r` formatting glitch on tooltips, and expanded support for proc damage, creature-specific bonuses (e.g. *+AP against Beasts*), and utility item effects.
 
 ## 1.1.4
-- **Automated CurseForge & Wago Publishing:** Integrated direct CurseForge (`OneGear-vX.Y.Z.zip`) and Wago Addons (`L6Jb496v`) release publishing via `BigWigsMods/packager@v2`.
+- **Wago & CurseForge Auto-Updates:** Releases are now published directly to **CurseForge** and **Wago Addons** alongside GitHub.
 
 ## 1.1.3
-- **100% Native Blizzard UI:** Replaced OneGear's custom dark theme (`UI/Theme.lua`) with native Blizzard frames and controls (`ButtonFrameTemplate`, `PanelTabButtonTemplate`, `MinimalSliderWithSteppersTemplate`, `WowStyle1DropdownTemplate`, `UICheckButtonTemplate`, `InputBoxTemplate`, `InsetFrameTemplate`, and `UIPanelButtonTemplate`) across `/og` and the Character Window button so OneGear matches Blizzard's native UI and automatically inherits skinning from ElvUI, DaylightUI, EllesmereUI, Aurora, and Skinner.
-- **Native Blizzard AddOn Settings:** Migrated **Settings → AddOns → OneGear** to `Settings.RegisterVerticalLayoutCategory` with native checkboxes, sliders, dropdowns, section headers, search indexing, and Defaults support.
+- **Native Blizzard Interface:** Rebuilt the `/og` window, Character Window button, and **Settings → AddOns → OneGear** panel using standard Blizzard UI controls so OneGear matches your game client and automatically works with UI skins like **ElvUI**, **DaylightUI**, **EllesmereUI**, **Aurora**, and **Skinner**.
 
 ## 1.1.2
-- **Taint-Free Bag & Tooltip State:** Moved all internal upgrade-arrow and tooltip-render tracking off Blizzard, EllesmereUIBags, and DaylightUI frames into weak-keyed tables (`__mode = "k"`), preventing secure `ItemButton` taint.
-- **Retail Midnight & Forever API Hardening:** Replaced deprecated Blizzard XML templates (`InterfaceOptionsCheckButtonTemplate`, `OptionsSliderTemplate`) in Blizzard AddOn Settings with `UICheckButtonTemplate` and custom-rendered sliders, added `Compat.SafeText` secret-value guards on `CHAT_MSG_ADDON` version broadcasts, fixed `PLAYER_LEVEL_UP` level-bracket detection, and skipped redundant `tooltip:Show()` calls under `TooltipDataProcessor`.
-- **Bag & Tooltip Performance Optimization:** Added a fast-path `Compat.IsCombatGearLink` check to skip `C_TooltipInfo` C-API queries on consumables/reagents/junk, localized hot Lua stdlib and WoW `C_*` API upvalues across all modules, pre-allocated static slot tables, added bounded parse/evaluation caches (`600` entries), and cached scale lookups.
-- **LuaLS / Ketho Type Annotations:** Added `.luarc.json` (`Lua 5.1` workspace config, excluded from releases and local deploys) and EmmyLua annotations across runtime modules.
+- **Performance & Stability Improvements:** Faster bag and loot scanning (consumables, reagents, and non-gear items are skipped immediately), lower memory usage during long sessions, taint-safe bag arrow overlays, and smoother level-up bracket transitions.
 
 ## 1.1.1
 - **Streamlined Focus (WoW Forever & Retail Midnight Only):** Removed Classic Era, Classic Hardcore, Season of Discovery, Burning Crusade Anniversary, and Mists of Pandaria Classic weight tables and flavor branches (`## Interface: 120107, 120105, 16001`) to keep OneGear lean and focused on **WoW Forever** and **Retail (Midnight)**.

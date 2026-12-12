@@ -4,6 +4,7 @@ local Engine = OG.Engine
 local L = OG.L
 
 local ipairs = ipairs
+local rawget = rawget
 local math_max = math.max
 local table_insert = table.insert
 local table_concat = table.concat
@@ -17,12 +18,12 @@ local initialized = false
 local daylightCharHooked = false
 
 local function getDaylightFooterSetsButton()
-    local DUI = _G.DaylightUI
+    local DUI = rawget(_G, "DaylightUI")
     local charNS = DUI and DUI.Char
     if not (charNS and charNS.Slots and charNS.Slots.lent == true) then
         return nil
     end
-    local win = charNS.window or _G.DaylightUICharacter
+    local win = charNS.window or rawget(_G, "DaylightUICharacter")
     local page = win and win.pages and win.pages.character
     local foot = page and page.foot
     if foot and foot.sets then
@@ -47,7 +48,7 @@ function CharacterButton.UpdatePosition()
         if duiSets then
             side = "right"
         else
-            local pawnBtn = _G.PawnUI_InventoryPawnButton
+            local pawnBtn = rawget(_G, "PawnUI_InventoryPawnButton")
             if pawnBtn and pawnBtn.IsShown and pawnBtn:IsShown() then
                 side = "left"
             else
@@ -131,7 +132,7 @@ end
 
 local function hookDaylightCharacter()
     if daylightCharHooked then return end
-    local DUI = _G.DaylightUI
+    local DUI = rawget(_G, "DaylightUI")
     local charNS = DUI and DUI.Char
     if not charNS then return end
 
