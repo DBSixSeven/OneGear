@@ -188,7 +188,7 @@ local function onTooltipItem(tooltip, data)
                 table_insert(parts, "|cff8899aa[" .. (s.bandLabel or Engine.GetBandLabel(s.band)) .. "]|r")
             end
 
-            tooltip:AddLine("  " .. table_concat(parts, " |cff777777||r "), 0.78, 0.78, 0.78)
+            tooltip:AddLine("  " .. table_concat(parts, " |cff777777|||r "), 0.78, 0.78, 0.78)
         end
 
         if showDetails then

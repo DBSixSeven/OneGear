@@ -4,6 +4,9 @@
 ---@field conditionalUptime? number
 ---@field enableSetBonuses? boolean
 ---@field enableCuratedOverrides? boolean
+---@field enforceStatCaps? boolean
+---@field hitCapOverride? number
+---@field expertiseCapOverride? number
 ---@field detailedBreakdown? boolean
 ---@field showScoreSummary? boolean
 ---@field showDowngrades? boolean
@@ -156,7 +159,7 @@ local string_sub = string.sub
 local string_match = string.match
 
 OG.ADDON_NAME = ADDON_NAME
-OG.VERSION = "1.1.4"
+OG.VERSION = "1.1.5"
 OG.LOGO_TEXTURE = "Interface\\AddOns\\OneGear\\Textures\\Logo"
 
 local Compat = {}

@@ -20,6 +20,7 @@ Linear stat-weight addons only count basic stats — leaving you guessing on **t
 - **Clean Tooltip Verdicts:** Hover any item for your active spec scale, a green upgrade arrow, and the exact percentage gain (for example, **+6.4% upgrade**). Hold **Shift** anytime for full **Base / Effect / Set** math, equipped baseline score, and active level bracket.
 - **Automatic Spec Tracking & Multi-Spec Compare:** Automatically follows your active specialization on **Retail**, or lets you compare multiple specs (e.g., Tank + DPS, or Retribution + Holy) simultaneously on **WoW Forever**.
 - **Procs, Trinkets, Relics & Set Bonuses:** Evaluates `Use:` stat/damage/heal/absorb cooldowns, `Chance on hit:` & `Equip:` procs, extra-attack swings, reactive damage, Relic/spell-specific bonuses, and completing or breaking **Set Bonuses**.
+- **Cap-Aware Hit & Expertise (WoW Forever):** Tracks equipped + talent Hit% and Expertise% so stats past cap score 0 EP (with customizable cap overrides in **Heuristics**).
 - **Curated Forever Overrides + Patch Safety:** Includes Forever-verified tuning for iconic trinkets and proc weapons (*Hand of Justice*, *Briarwood Reed*, *Blackhand's Breadth*, *Diamond Flask*, *Mind Quickening Gem*, Naxxramas trinkets) — automatically detecting tooltip changes (`[Est*]`) so stale data never misleads you.
 - **5 Smart Leveling Brackets per Flavor:** Automatically adjusts stat priorities from level 1 to max level across all classes and specs (including **Demon Hunter Devourer** & **Evoker** on Retail).
 

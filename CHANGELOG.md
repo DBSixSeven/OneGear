@@ -1,5 +1,10 @@
 # OneGear Changelog
 
+## 1.1.5
+- **Cap-Aware Hit & Expertise Scoring (WoW Forever):** Stops counting extra Hit% and Expertise% past your cap (factoring in equipped gear plus talent/racial bonuses, with configurable cap overrides in `/og` → **Heuristics** and **Settings → AddOns → OneGear**), and credits dropping wasted overcap Hit/Expertise for other stats.
+- **Forever Tooltip & Rating Fixes:** Fixed static `"chance to hit/crit/dodge/parry/block"` lines (such as `Equip: Improves your chance to hit by 0.9%.`) so they parse directly instead of falling back to unscaled `GetItemStats` ratings; added safe Forever fallback rating scaling (`FOREVER_RATING_DIVISOR`); fixed a color-escape typo (`|||r`) in the tooltip summary separator; and added support for `inflicting`/`causing` proc damage, `Increased <Stat> +N`, `against <Creature>` conditional bonuses, and utility effects.
+- **In-Game Gear Scanner (`/og scan` & `/og unparsed`):** Added a background item-cache scanner to verify tooltip parsing across all client gear items.
+
 ## 1.1.4
 - **Automated CurseForge & Wago Publishing:** Integrated direct CurseForge (`OneGear-vX.Y.Z.zip`) and Wago Addons (`L6Jb496v`) release publishing via `BigWigsMods/packager@v2`.
 

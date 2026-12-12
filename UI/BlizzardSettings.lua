@@ -207,6 +207,17 @@ function BlizzardSettings.Initialize()
     createCheck("enableCuratedOverrides", L["Use Curated item overrides"], true,
         L["Applies hand-tuned models for iconic trinkets and proc weapons before generic heuristics."], invalidateWithArrows)
 
+    if Compat.IS_FOREVER then
+        createCheck("enforceStatCaps", "Cap Hit & Expertise at Forever caps", true,
+            "Stops valuing extra Hit% or Expertise% once your equipped gear & talents reach cap.", invalidateWithArrows)
+        createSlider("hitCapOverride", "Hit Cap % (0 = Auto)", 0, 0, 16, 0.5,
+            function(v) return (v <= 0) and L["Auto"] or string_format("%.1f%%", v) end,
+            nil, invalidateWithArrows)
+        createSlider("expertiseCapOverride", "Expertise Cap % (0 = Auto)", 0, 0, 10, 0.5,
+            function(v) return (v <= 0) and L["Auto"] or string_format("%.1f%%", v) end,
+            nil, invalidateWithArrows)
+    end
+
     -- 4. Buttons & Interface
     addHeader(layout, "Buttons")
     createDropdown("charButtonPosition", L["Character Window Button:"], "auto", {

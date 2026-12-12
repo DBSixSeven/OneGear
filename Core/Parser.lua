@@ -468,6 +468,49 @@ local function isIgnoredNonCombatEquip(body)
     return false
 end
 
+-- Utility / non-gear-value effects (stealth, teleports, utility casts): recognized but intentionally not scored.
+local UTILITY_EFFECT_KEYWORDS = {
+    "stealth", "sneak", "invisib", "teleport", "water breathing", "underwater", "swim",
+    "feign", "protective enchantments", "cast instantly", "disguise", "transform",
+    "can only be used", "summons", "unlock", "teaches",
+}
+
+local function isUtilityEffectText(body)
+    if not body then return false end
+    local low = body:lower()
+    for i = 1, #UTILITY_EFFECT_KEYWORDS do
+        if low:find(UTILITY_EFFECT_KEYWORDS[i], 1, true) then
+            return true
+        end
+    end
+    return false
+end
+
+-- Static "chance to ..." stat lines (hit/crit/dodge/parry/block) are NOT procs.
+local STATIC_CHANCE_PHRASES = {
+    "chance to hit", "chance to get a critical", "chance to dodge", "chance to parry",
+    "chance to block", "chance to resist", "critical strike chance", "spell critical chance",
+}
+
+local function looksLikeProcText(low)
+    if low:find("chance") then
+        local isStatic = false
+        for i = 1, #STATIC_CHANCE_PHRASES do
+            if low:find(STATIC_CHANCE_PHRASES[i], 1, true) then
+                isStatic = true
+                break
+            end
+        end
+        if not isStatic or low:find("%d%%%s+chance") then
+            return true
+        end
+    end
+    return low:find("when struck") or low:find("extra attack")
+        or low:find("additional attack") or low:find("steals %d") or low:find("striking")
+        or (low:find("damage") and (low:find("inflicts") or low:find("inflicting") or low:find("causing") or low:find("deals"))
+            and not low:find("by up to") and not low:find("melee attacks") and not low:find("weapon attack"))
+end
+
 -- Parse a plain non-Equip/Use stat line, e.g. "+15 Strength", "+12 Fire Resistance", "Restores 4 mana per 5 sec."
 local function parsePlainStatLine(line, stats)
     -- "Stamina +16 and Armor +100"
@@ -958,6 +1001,35 @@ local function parseEquipStatLine(body, stats, effects, classFile)
         end
     end
 
+    -- 10b. Conditional bonuses: "+9 Attack Power against Beasts."
+    if not parsedAny and effects then
+        local cAmt, cStatName = text:match("^%+(%d[%d,%.]*) ([%a%s]-) against [%a%s,]+%.?$")
+        if cAmt then
+            local cKey = lookupStatName(cStatName)
+            if cKey then
+                table.insert(effects, {
+                    kind = "conditional_stat",
+                    rawText = body,
+                    stats = { [cKey] = parseNumber(cAmt) },
+                    isConditional = true,
+                })
+                return true
+            end
+        end
+    end
+
+    -- 10c. "Increased Defense +1." style lines
+    if not parsedAny then
+        local incName, incAmt = text:match("^[Ii]ncreased%s+([%a%s]-)%s*%+(%d[%d,%.]*)%.?$")
+        if incName then
+            local incKey = lookupStatName(incName)
+            if incKey then
+                addStat(matchedStats, incKey, parseNumber(incAmt))
+                parsedAny = true
+            end
+        end
+    end
+
     -- 11. Generic fallback for "Equip: +X Stat" or "Equip: Increases <Stat> by X"
     if not parsedAny then
         local exStats, exOk = extractStatsFromPhrase(text)
@@ -970,7 +1042,7 @@ local function parseEquipStatLine(body, stats, effects, classFile)
     end
 
     if not parsedAny then
-        if isIgnoredNonCombatEquip(body) then
+        if isIgnoredNonCombatEquip(body) or isUtilityEffectText(body) then
             return true
         end
         if parseSpellSpecificEquip(body, effects) then
@@ -1065,6 +1137,8 @@ local function parseUseEffect(body, cooldownSec, effects)
             or body:match("[Dd]eals%s+(%d[%d,]*)%s+[%a%s]*damage")
             or body:match("[Tt]akes?%s+(%d[%d,]*)%s+[%a%s]*damage")
             or body:match("[Ss]uffers?%s+(%d[%d,]*)%s+[%a%s]*damage")
+            or body:match("[Ii]nflicting%s+(%d[%d,]*)%s+[%a%s]*damage")
+            or body:match("[Cc]ausing%s+(%d[%d,]*)%s+[%a%s]*damage")
             or body:match("for%s+(%d[%d,]*)%s+[%a%s]*damage")
         dMax = dMin
     end
@@ -1110,6 +1184,10 @@ local function parseUseEffect(body, cooldownSec, effects)
             eff.healMax = rMax or rMin
         end
         table.insert(effects, eff)
+        return true
+    end
+
+    if isUtilityEffectText(body) then
         return true
     end
 
@@ -1192,6 +1270,8 @@ local function parseProcEffect(prefix, body, effects)
             or body:match("[Dd]eals%s+(%d[%d,]*)%s+[%a%s]*damage")
             or body:match("[Tt]akes?%s+(%d[%d,]*)%s+[%a%s]*damage")
             or body:match("[Ss]uffers?%s+(%d[%d,]*)%s+[%a%s]*damage")
+            or body:match("[Ii]nflicting%s+(%d[%d,]*)%s+[%a%s]*damage")
+            or body:match("[Cc]ausing%s+(%d[%d,]*)%s+[%a%s]*damage")
         dMax = dMin
     end
     if dMin then
@@ -1261,6 +1341,10 @@ local function parseProcEffect(prefix, body, effects)
         return true
     end
 
+    if isUtilityEffectText(body) then
+        return true
+    end
+
     return false
 end
 
@@ -1292,9 +1376,7 @@ function Parser.ParseEffectText(text, outStats, outEffects, outUnparsed, classFi
 
     local equipBody = text:match("^Equip:%s*(.+)$") or text
     local low = equipBody:lower()
-    local looksLikeProc = low:find("chance") or low:find("when struck") or low:find("extra attack")
-        or low:find("additional attack") or low:find("steals %d") or low:find("striking")
-        or (low:find("damage") and (low:find("inflicts") or low:find("deals")) and not low:find("by up to") and not low:find("melee attacks") and not low:find("weapon attack"))
+    local looksLikeProc = looksLikeProcText(low)
 
     if looksLikeProc then
         if not parseProcEffect("Equip: ", equipBody, outEffects) then
@@ -1345,6 +1427,17 @@ local function collectLines(tooltipData, tooltipFrame)
     end
     return out
 end
+
+local FOREVER_RATING_DIVISOR = {
+    HitRating       = 10,
+    CritRating      = 14,
+    HasteRating     = 10,
+    ExpertiseRating = 8,
+    DodgeRating     = 12,
+    ParryRating     = 14,
+    BlockRating     = 5,
+    DefenseRating   = 1.5,
+}
 
 -- Map C_Item.GetItemStats keys to canonical OneGear stat keys (fallback only)
 local API_STAT_MAP = {
@@ -1592,9 +1685,7 @@ function Parser.ParseItem(itemLink, tooltipData, classFile, tooltipFrame)
                 local eqBody = matchTriggerPrefix(left, TRIGGERS_EQUIP)
                 if eqBody then
                     local low = eqBody:lower()
-                    local looksLikeProc = low:find("chance") or low:find("when struck") or low:find("extra attack")
-                        or low:find("additional attack") or low:find("steals %d") or low:find("striking")
-                        or (low:find("damage") and (low:find("inflicts") or low:find("deals")) and not low:find("by up to") and not low:find("melee attacks") and not low:find("weapon attack"))
+                    local looksLikeProc = looksLikeProcText(low)
 
                     if looksLikeProc then
                         if not parseProcEffect("Equip: ", eqBody, parsed.effects) then
@@ -1629,7 +1720,11 @@ function Parser.ParseItem(itemLink, tooltipData, classFile, tooltipFrame)
                 if canonical == "Socket" then
                     addStat(parsed.baseStats, "Socket", val)
                 elseif canonical and not parsed.baseStats[canonical] then
-                    parsed.baseStats[canonical] = val
+                    if Compat.IS_FOREVER and FOREVER_RATING_DIVISOR[canonical] then
+                        parsed.baseStats[canonical] = val / FOREVER_RATING_DIVISOR[canonical]
+                    else
+                        parsed.baseStats[canonical] = val
+                    end
                 end
                 if apiKey == "ITEM_MOD_SPELL_POWER_SHORT" and not parsed.baseStats.Healing then
                     parsed.baseStats.Healing = val
@@ -1654,6 +1749,24 @@ function Parser.ParseItem(itemLink, tooltipData, classFile, tooltipFrame)
         local hasOverride = itemID and OG.Data and OG.Data.Overrides and OG.Data.Overrides[itemID] ~= nil
         if hadApiStats or parsed.effectsFromDB or hasOverride then
             parsed.unparsedEffects = {}
+        end
+    end
+
+    -- Record unrecognized effect lines (deduped, capped) so /og unparsed can report them
+    if #parsed.unparsedEffects > 0 then
+        local db = _G.OneGearDB
+        if db then
+            db.unparsedSeen = db.unparsedSeen or {}
+            local seen = db.unparsedSeen
+            local count = 0
+            for _ in pairs(seen) do count = count + 1 end
+            for _, line in ipairs(parsed.unparsedEffects) do
+                if count >= 500 then break end
+                if not seen[line] then
+                    seen[line] = { itemID = itemID, name = name }
+                    count = count + 1
+                end
+            end
         end
     end
 

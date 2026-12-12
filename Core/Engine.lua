@@ -13,6 +13,8 @@ local type = type
 local select = select
 local math_floor = math.floor
 local math_max = math.max
+local math_min = math.min
+local pcall = pcall
 local string_format = string.format
 local table_insert = table.insert
 local table_concat = table.concat
@@ -96,6 +98,9 @@ Engine.DEFAULT_SETTINGS = {
     conditionalUptime = 0.15,
     enableSetBonuses = true,
     enableCuratedOverrides = true,
+    enforceStatCaps = true,
+    hitCapOverride = 0,
+    expertiseCapOverride = 0,
     -- Tooltip display
     detailedBreakdown = false,
     showScoreSummary = false,
@@ -685,6 +690,126 @@ local function computeComparison(parsed, scale, config, userOverrides, eqSnap, i
     return 0, {}, false, nil
 end
 
+local function getForeverCaps(scale, config, eqSnap)
+    if not Compat.IS_FOREVER or (config and config.enforceStatCaps == false) then
+        return nil, nil, 0, 0
+    end
+
+    local hitCap = (config and tonumber(config.hitCapOverride)) or 0
+    if hitCap <= 0 then
+        if scale.role == "HEALER" then
+            hitCap = 0
+        elseif scale.role == "CASTER" then
+            hitCap = 16
+        else
+            hitCap = 9
+        end
+    end
+
+    local expCap = (config and tonumber(config.expertiseCapOverride)) or 0
+    if expCap <= 0 then
+        if scale.role == "MELEE" or scale.role == "TANK" then
+            expCap = 6.5
+        else
+            expCap = 0
+        end
+    end
+
+    local gearHit, gearExp = 0, 0
+    for slot = 1, 18 do
+        local p = eqSnap.bySlot[slot]
+        if p and p.baseStats then
+            gearHit = gearHit + (p.baseStats.HitRating or 0)
+            gearExp = gearExp + (p.baseStats.ExpertiseRating or 0)
+        end
+    end
+
+    local nonGearHit = 0
+    if scale.role == "CASTER" or scale.role == "HEALER" then
+        if _G.GetSpellHitModifier then
+            local ok, mod = pcall(_G.GetSpellHitModifier)
+            if ok and type(mod) == "number" and mod >= 0 then
+                nonGearHit = math_max(0, mod - gearHit)
+            end
+        end
+    elseif _G.GetHitModifier then
+        local ok, mod = pcall(_G.GetHitModifier)
+        if ok and type(mod) == "number" and mod >= 0 then
+            nonGearHit = math_max(0, mod - gearHit)
+        end
+    end
+
+    local nonGearExp = 0
+    if _G.GetExpertisePercent then
+        local ok, mhExp = pcall(_G.GetExpertisePercent)
+        if ok and type(mhExp) == "number" and mhExp >= 0 then
+            nonGearExp = math_max(0, mhExp - gearExp)
+        end
+    end
+
+    return hitCap, expCap, gearHit + nonGearHit, gearExp + nonGearExp
+end
+
+local function calcCapDelta(itemVal, baseWithoutReplaced, cap, weight)
+    if not cap or not weight or weight == 0 or not itemVal or itemVal <= 0 then
+        return 0, itemVal or 0
+    end
+    local effVal = math_max(0, math_min(cap, baseWithoutReplaced + itemVal) - baseWithoutReplaced)
+    local delta = (effVal - itemVal) * weight
+    return delta, effVal
+end
+
+local function computeCapAdjustments(parsed, replacedList, isEquipped, scale, config, eqSnap)
+    local hitCap, expCap, totalHit, totalExp = getForeverCaps(scale, config, eqSnap)
+    if not hitCap then
+        return 0, 0, nil, nil
+    end
+
+    local candHit = (parsed.baseStats and parsed.baseStats.HitRating) or 0
+    local candExp = (parsed.baseStats and parsed.baseStats.ExpertiseRating) or 0
+
+    local repHit, repExp = 0, 0
+    if isEquipped then
+        repHit = candHit
+        repExp = candExp
+    elseif replacedList then
+        for i = 1, #replacedList do
+            local rep = replacedList[i]
+            if rep and rep.baseStats then
+                repHit = repHit + (rep.baseStats.HitRating or 0)
+                repExp = repExp + (rep.baseStats.ExpertiseRating or 0)
+            end
+        end
+    end
+
+    local baseHit = math_max(0, totalHit - repHit)
+    local baseExp = math_max(0, totalExp - repExp)
+
+    local hitW = scale.weights.HitRating or 0
+    local expW = scale.weights.ExpertiseRating or 0
+
+    local candHitDelta, effCandHit = calcCapDelta(candHit, baseHit, hitCap, hitW)
+    local candExpDelta, effCandExp = calcCapDelta(candExp, baseExp, expCap, expW)
+
+    local repHitDelta = 0
+    local repExpDelta = 0
+    if not isEquipped then
+        repHitDelta = calcCapDelta(repHit, baseHit, hitCap, hitW)
+        repExpDelta = calcCapDelta(repExp, baseExp, expCap, expW)
+    end
+
+    local hitNote = nil
+    if candHitDelta < -0.01 then
+        hitNote = string_format("Hit capped %.1f%% (%.1f%% over -> %+.1f)", hitCap, candHit - effCandHit, candHitDelta)
+    end
+    local expNote = nil
+    if candExpDelta < -0.01 then
+        expNote = string_format("Exp capped %.1f%% (%.1f%% over -> %+.1f)", expCap, candExp - effCandExp, candExpDelta)
+    end
+
+    return candHitDelta + candExpDelta, repHitDelta + repExpDelta, hitNote, expNote
+end
+
 ---@param itemLink string
 ---@param tooltipData? table
 ---@param isEquippedInspect? boolean
@@ -735,11 +860,16 @@ function Engine.EvaluateItem(itemLink, tooltipData, isEquippedInspect, tooltipFr
 
     local results = {}
     for _, scale in ipairs(visibleScales) do
-        local baseScore = Heuristics.ScoreStats(parsed.baseStats, scale.weights)
+        local rawBaseScore = Heuristics.ScoreStats(parsed.baseStats, scale.weights)
         local effRes = Heuristics.EvaluateEffects(parsed, scale, config, userOverrides)
-        local compareScore, replacedList, isEquipped, compareNote = computeComparison(
+        local rawCompareScore, replacedList, isEquipped, compareNote = computeComparison(
             parsed, scale, config, userOverrides, eqSnap, isEquippedInspect
         )
+        local candCapDelta, repCapDelta, hitNote, expNote = computeCapAdjustments(
+            parsed, replacedList, isEquipped, scale, config, eqSnap
+        )
+        local baseScore = rawBaseScore + candCapDelta
+        local compareScore = rawCompareScore and math_max(0, rawCompareScore + repCapDelta) or nil
         local setRes = isEquipped
             and { netScore = 0, gained = 0, lost = 0, notes = {} }
             or Heuristics.EvaluateSetDelta(parsed, replacedList, scale, config, eqSnap.setMap)
@@ -763,6 +893,8 @@ function Engine.EvaluateItem(itemLink, tooltipData, isEquippedInspect, tooltipFr
         end
 
         local breakdown = {}
+        if hitNote then table_insert(breakdown, hitNote) end
+        if expNote then table_insert(breakdown, expNote) end
         for _, line in ipairs(effRes.breakdown) do
             table_insert(breakdown, line)
         end
@@ -803,6 +935,126 @@ function Engine.EvaluateItem(itemLink, tooltipData, isEquippedInspect, tooltipFr
 end
 
 ---Fast upgrade query used by bag / quest / merchant / loot green arrows.
+local function getForeverCaps(scale, config, eqSnap)
+    if not Compat.IS_FOREVER or (config and config.enforceStatCaps == false) then
+        return nil, nil, 0, 0
+    end
+
+    local hitCap = (config and tonumber(config.hitCapOverride)) or 0
+    if hitCap <= 0 then
+        if scale.role == "HEALER" then
+            hitCap = 0
+        elseif scale.role == "CASTER" then
+            hitCap = 16
+        else
+            hitCap = 9
+        end
+    end
+
+    local expCap = (config and tonumber(config.expertiseCapOverride)) or 0
+    if expCap <= 0 then
+        if scale.role == "MELEE" or scale.role == "TANK" then
+            expCap = 6.5
+        else
+            expCap = 0
+        end
+    end
+
+    local gearHit, gearExp = 0, 0
+    for slot = 1, 18 do
+        local p = eqSnap.bySlot[slot]
+        if p and p.baseStats then
+            gearHit = gearHit + (p.baseStats.HitRating or 0)
+            gearExp = gearExp + (p.baseStats.ExpertiseRating or 0)
+        end
+    end
+
+    local nonGearHit = 0
+    if scale.role == "CASTER" or scale.role == "HEALER" then
+        if _G.GetSpellHitModifier then
+            local ok, mod = pcall(_G.GetSpellHitModifier)
+            if ok and type(mod) == "number" and mod >= 0 then
+                nonGearHit = math_max(0, mod - gearHit)
+            end
+        end
+    elseif _G.GetHitModifier then
+        local ok, mod = pcall(_G.GetHitModifier)
+        if ok and type(mod) == "number" and mod >= 0 then
+            nonGearHit = math_max(0, mod - gearHit)
+        end
+    end
+
+    local nonGearExp = 0
+    if _G.GetExpertisePercent then
+        local ok, mhExp = pcall(_G.GetExpertisePercent)
+        if ok and type(mhExp) == "number" and mhExp >= 0 then
+            nonGearExp = math_max(0, mhExp - gearExp)
+        end
+    end
+
+    return hitCap, expCap, gearHit + nonGearHit, gearExp + nonGearExp
+end
+
+local function calcCapDelta(itemVal, baseWithoutReplaced, cap, weight)
+    if not cap or not weight or weight == 0 or not itemVal or itemVal <= 0 then
+        return 0, itemVal or 0
+    end
+    local effVal = math_max(0, math_min(cap, baseWithoutReplaced + itemVal) - baseWithoutReplaced)
+    local delta = (effVal - itemVal) * weight
+    return delta, effVal
+end
+
+local function computeCapAdjustments(parsed, replacedList, isEquipped, scale, config, eqSnap)
+    local hitCap, expCap, totalHit, totalExp = getForeverCaps(scale, config, eqSnap)
+    if not hitCap then
+        return 0, 0, nil, nil
+    end
+
+    local candHit = (parsed.baseStats and parsed.baseStats.HitRating) or 0
+    local candExp = (parsed.baseStats and parsed.baseStats.ExpertiseRating) or 0
+
+    local repHit, repExp = 0, 0
+    if isEquipped then
+        repHit = candHit
+        repExp = candExp
+    elseif replacedList then
+        for i = 1, #replacedList do
+            local rep = replacedList[i]
+            if rep and rep.baseStats then
+                repHit = repHit + (rep.baseStats.HitRating or 0)
+                repExp = repExp + (rep.baseStats.ExpertiseRating or 0)
+            end
+        end
+    end
+
+    local baseHit = math_max(0, totalHit - repHit)
+    local baseExp = math_max(0, totalExp - repExp)
+
+    local hitW = scale.weights.HitRating or 0
+    local expW = scale.weights.ExpertiseRating or 0
+
+    local candHitDelta, effCandHit = calcCapDelta(candHit, baseHit, hitCap, hitW)
+    local candExpDelta, effCandExp = calcCapDelta(candExp, baseExp, expCap, expW)
+
+    local repHitDelta = 0
+    local repExpDelta = 0
+    if not isEquipped then
+        repHitDelta = calcCapDelta(repHit, baseHit, hitCap, hitW)
+        repExpDelta = calcCapDelta(repExp, baseExp, expCap, expW)
+    end
+
+    local hitNote = nil
+    if candHitDelta < -0.01 then
+        hitNote = string_format("Hit capped %.1f%% (%.1f%% over -> %+.1f)", hitCap, candHit - effCandHit, candHitDelta)
+    end
+    local expNote = nil
+    if candExpDelta < -0.01 then
+        expNote = string_format("Exp capped %.1f%% (%.1f%% over -> %+.1f)", expCap, candExp - effCandExp, candExpDelta)
+    end
+
+    return candHitDelta + candExpDelta, repHitDelta + repExpDelta, hitNote, expNote
+end
+
 ---@param itemLink string
 ---@param checkPlayerLevel? boolean
 ---@param tooltipData? table

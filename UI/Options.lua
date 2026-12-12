@@ -705,9 +705,48 @@ local function buildHeuristicsPage(panel)
     )
     swCurated:SetPoint("TOPLEFT", 6, -254)
 
+    local swCaps, sHitCap, sExpCap
+    local resetY = -296
+    if Compat.IS_FOREVER then
+        swCaps = createCheckRow(
+            panel, "Cap Hit & Expertise at Forever caps",
+            "Stops valuing extra Hit% or Expertise% once your equipped gear & talents reach cap.",
+            function() return Engine.GetConfig().enforceStatCaps ~= false end,
+            function(v)
+                if _G.OneGearDB and _G.OneGearDB.settings then _G.OneGearDB.settings.enforceStatCaps = v end
+                Engine.InvalidateCache()
+            end,
+            520
+        )
+        swCaps:SetPoint("TOPLEFT", 6, -282)
+
+        sHitCap = createNativeSlider(
+            panel, "Hit Cap % (0 = Auto)", 0.0, 16.0, 0.5, 270,
+            function() return Engine.GetConfig().hitCapOverride or 0 end,
+            function(v)
+                if _G.OneGearDB and _G.OneGearDB.settings then _G.OneGearDB.settings.hitCapOverride = v end
+                Engine.InvalidateCache()
+            end,
+            function(v) return (v <= 0) and L["Auto"] or string_format("%.1f%%", v) end
+        )
+        sHitCap:SetPoint("TOPLEFT", 6, -314)
+
+        sExpCap = createNativeSlider(
+            panel, "Expertise Cap % (0 = Auto)", 0.0, 10.0, 0.5, 270,
+            function() return Engine.GetConfig().expertiseCapOverride or 0 end,
+            function(v)
+                if _G.OneGearDB and _G.OneGearDB.settings then _G.OneGearDB.settings.expertiseCapOverride = v end
+                Engine.InvalidateCache()
+            end,
+            function(v) return (v <= 0) and L["Auto"] or string_format("%.1f%%", v) end
+        )
+        sExpCap:SetPoint("TOPLEFT", 308, -314)
+        resetY = -372
+    end
+
     local resetBtn = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
     resetBtn:SetSize(150, 24)
-    resetBtn:SetPoint("TOPLEFT", 6, -296)
+    resetBtn:SetPoint("TOPLEFT", 6, resetY)
     resetBtn:SetText(L["Reset All Defaults"])
     resetBtn:SetScript("OnClick", function()
         if _G.OneGearDB and _G.OneGearDB.settings then
@@ -728,6 +767,7 @@ local function buildHeuristicsPage(panel)
     return function()
         sPPM:Refresh(); sBurst:Refresh(); sCond:Refresh()
         swSet:Refresh(); swCurated:Refresh()
+        if swCaps then swCaps:Refresh(); sHitCap:Refresh(); sExpCap:Refresh() end
     end
 end
 
@@ -1358,6 +1398,118 @@ local function runArrowsDiag()
     end
 end
 
+local scanActive = false
+
+local function runItemScan(startID, endID)
+    if scanActive then
+        printMsg("Scan already running. Type '/og scan stop' to cancel.")
+        return
+    end
+    if not (C_Timer and C_Timer.After) then
+        printMsg("C_Timer unavailable; cannot run async scan.")
+        return
+    end
+
+    local ranges
+    if startID and endID then
+        ranges = { { startID, endID } }
+    elseif Compat.IS_FOREVER then
+        ranges = { { 1, 26000 }, { 280000, 300000 } }
+    else
+        ranges = { { 1, 250000 } }
+    end
+
+    local classFile = select(1, Compat.GetPlayerClass())
+    local reqLoad = C_Item and C_Item.RequestLoadItemDataByID
+    scanActive = true
+    local rIdx = 1
+    local cur = ranges[1][1]
+    local scannedGear = 0
+    local retryIDs = {}
+    local BATCH_SIZE = 250
+
+    local function countUnparsed()
+        local seen = _G.OneGearDB and _G.OneGearDB.unparsedSeen
+        local n = 0
+        for _ in pairs(seen or {}) do n = n + 1 end
+        return n
+    end
+
+    local function finishScan()
+        scanActive = false
+        printMsg(string_format("Scan complete: %d gear items parsed, %d unique unparsed lines collected. Run '/og unparsed' or '/reload' to save.", scannedGear, countUnparsed()))
+    end
+
+    local function processRetryPass()
+        if not scanActive or #retryIDs == 0 then
+            finishScan()
+            return
+        end
+        local idx = 1
+        local function stepRetry()
+            if not scanActive then return end
+            local limit = math_min(idx + 99, #retryIDs)
+            for j = idx, limit do
+                local id = retryIDs[j]
+                local link = "item:" .. id
+                local tipData = Compat.GetHyperlinkTooltipData(link)
+                if tipData and tipData.lines and #tipData.lines > 0 then
+                    Parser.ParseItem(link, tipData, classFile, nil)
+                    scannedGear = scannedGear + 1
+                end
+            end
+            idx = limit + 1
+            if idx <= #retryIDs then
+                C_Timer.After(0.02, stepRetry)
+            else
+                finishScan()
+            end
+        end
+        C_Timer.After(0.5, stepRetry)
+    end
+
+    local function stepBatch()
+        if not scanActive then
+            printMsg("Scan stopped.")
+            return
+        end
+        local rangeEnd = ranges[rIdx][2]
+        local batchEnd = math_min(cur + BATCH_SIZE - 1, rangeEnd)
+        for id = cur, batchEnd do
+            local _, _, _, equipLoc, _, classID = Compat.GetItemInfoInstant(id)
+            if (classID == 2 or classID == 4) and equipLoc and equipLoc ~= "" and not NON_COMBAT_EQUIP_LOCS[equipLoc] then
+                if not (Compat.IS_RETAIL and equipLoc == "INVTYPE_RELIC") then
+                    local link = "item:" .. id
+                    local tipData = Compat.GetHyperlinkTooltipData(link)
+                    if tipData and tipData.lines and #tipData.lines > 0 then
+                        Parser.ParseItem(link, tipData, classFile, nil)
+                        scannedGear = scannedGear + 1
+                    elseif reqLoad then
+                        pcall(reqLoad, id)
+                        table_insert(retryIDs, id)
+                    end
+                end
+            end
+        end
+
+        cur = batchEnd + 1
+        if cur > rangeEnd then
+            rIdx = rIdx + 1
+            if rIdx <= #ranges then
+                cur = ranges[rIdx][1]
+                C_Timer.After(0.02, stepBatch)
+            else
+                processRetryPass()
+            end
+        else
+            C_Timer.After(0.02, stepBatch)
+        end
+    end
+
+    printMsg("Starting background gear scan (type '/og scan stop' to cancel)...")
+    C_Timer.After(0.02, stepBatch)
+end
+
 function UI.RegisterSlashCommands()
     SLASH_ONEGEAR1 = "/og"
     SLASH_ONEGEAR2 = "/onegear"
@@ -1395,6 +1547,29 @@ function UI.RegisterSlashCommands()
             end
         elseif cmd == "diag" then
             UI.RunDiag()
+        elseif cmd == "unparsed" then
+            local db = _G.OneGearDB
+            local seen = db and db.unparsedSeen
+            if rest == "clear" then
+                if db then db.unparsedSeen = nil end
+                printMsg("Cleared collected unparsed lines.")
+            else
+                local n = 0
+                for line, info in pairs(seen or {}) do
+                    n = n + 1
+                    if n <= 15 then
+                        print(string_format("  [%s] %s", tostring(info.itemID or "?"), line))
+                    end
+                end
+                printMsg(string_format("%d unique unparsed lines collected (saved in SavedVariables). '/og unparsed clear' resets.", n))
+            end
+        elseif cmd == "scan" then
+            if rest == "stop" then
+                scanActive = false
+            else
+                local s1, s2 = rest:match("^(%d+)%s+(%d+)$")
+                runItemScan(tonumber(s1), tonumber(s2))
+            end
         elseif cmd == "scale" then
             local classFile = select(1, Compat.GetPlayerClass())
             local key = rest and rest:lower() or ""
