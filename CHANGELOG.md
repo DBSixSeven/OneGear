@@ -1,5 +1,8 @@
 # OneGear Changelog
 
+## 1.1.8
+- **Slider Layout Fix (Retail & Forever):** Fixed slider min/max labels overflowing the left edge of the `/og` options window on **Heuristics** and **Arrows & UI**.
+
 ## 1.1.7
 - **Per-Spec Scale Memory & Auto-Switching:** OneGear now remembers which **Class & Custom Scales** you have checked separately for each Retail specialization and WoW Forever dual-spec slot, automatically switching your active scores whenever you swap specs (toggleable in `/og` and **Settings → AddOns → OneGear**).
 - **Retail 12.1.7 Compatibility & Smoother Bag Hover FPS:** Fixed live Retail (`12.1.7`) flagging OneGear as incompatible/out of date, and fixed repeated item re-parsing while hovering items in your bags for noticeably smoother frame rates.

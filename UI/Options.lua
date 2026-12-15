@@ -127,8 +127,11 @@ local function createNativeSlider(parent, label, minV, maxV, step, width, getter
     end
 
     local slider = CreateFrame("Slider", nil, holder, "MinimalSliderWithSteppersTemplate") ---@type any
-    slider:SetPoint("TOPLEFT", 0, -14)
-    slider:SetSize(width or 260, 22)
+    -- MinimalSliderWithSteppersTemplate renders Left/Right labels outside its frame bounds;
+    -- inset the slider so min/max labels stay inside `holder` (`[0, width]`).
+    local labelInset = 56
+    slider:SetPoint("TOPLEFT", labelInset, -14)
+    slider:SetSize(math.max(100, (width or 260) - labelInset * 2), 22)
 
     local steps = math_floor(((maxV - minV) / step) + 0.5)
     local lblMixin = _G.MinimalSliderWithSteppersMixin and _G.MinimalSliderWithSteppersMixin.Label
