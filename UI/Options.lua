@@ -236,6 +236,9 @@ local function buildScalesPage(panel)
         end
         _G.OneGearCharDB.visibleScales = _G.OneGearCharDB.visibleScales or {}
         _G.OneGearCharDB.visibleScales[key] = self:GetChecked() and true or nil
+        if Engine.SaveCurrentSpecScales then
+            Engine.SaveCurrentSpecScales()
+        end
         Engine.InvalidateCache()
     end
 
@@ -309,6 +312,27 @@ local function buildScalesPage(panel)
         end
     end)
 
+    local cbAutoSpec = createCheckRow(
+        panel,
+        "Save & switch scales per spec",
+        "Remembers your checked Class & Custom Scales separately for each specialization / dual spec and switches automatically when you change spec.",
+        function()
+            return Engine.GetConfig().autoFollowSpec ~= false
+        end,
+        function(val)
+            if _G.OneGearDB and _G.OneGearDB.settings then
+                _G.OneGearDB.settings.autoFollowSpec = val
+            end
+            if val and Engine.SyncToActiveSpec then
+                Engine.SyncToActiveSpec()
+                rebuildScaleRows()
+            end
+            Engine.InvalidateCache()
+        end,
+        240
+    )
+    cbAutoSpec:SetPoint("LEFT", btnClone, "RIGHT", 14, 0)
+
     createSectionHeader(panel, L["Tooltip Display"], -188)
 
     local rows = {}
@@ -344,6 +368,7 @@ local function buildScalesPage(panel)
 
     return function()
         rebuildScaleRows()
+        cbAutoSpec:Refresh()
         for _, r in ipairs(rows) do r:Refresh() end
     end
 end
@@ -1274,6 +1299,15 @@ function UI.ToggleOptions()
     UI.OpenTab(activeTab)
 end
 
+function UI.RefreshShown()
+    if mainFrame and mainFrame:IsShown() then
+        updateCharBadge()
+        if refreshCallbacks[activeTab] then
+            refreshCallbacks[activeTab]()
+        end
+    end
+end
+
 -- Diagnostic scan across equipped and bag items
 local NON_COMBAT_EQUIP_LOCS = {
     INVTYPE_TABARD = true,
@@ -1580,6 +1614,9 @@ function UI.RegisterSlashCommands()
                 _G.OneGearCharDB.visibleScales = _G.OneGearCharDB.visibleScales or {}
                 local vis = _G.OneGearCharDB.visibleScales
                 vis[target.scaleKey] = not vis[target.scaleKey]
+                if Engine.SaveCurrentSpecScales then
+                    Engine.SaveCurrentSpecScales()
+                end
                 Engine.InvalidateCache()
                 printMsg(string_format(L["Scale '%s': %s"], target.label, vis[target.scaleKey] and L["ENABLED"] or L["DISABLED"]))
             else

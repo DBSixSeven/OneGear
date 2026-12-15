@@ -18,6 +18,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { fetchWowheadForeverItem } = require('./wowhead_forever');
 const { stripTags, matchesOneGearParser } = require('./audit_parser');
 
 const WOWSIMS_DB_URL = 'https://raw.githubusercontent.com/wowsims/forever/master/assets/database/db.json';
@@ -342,6 +343,32 @@ async function fetchAzerothItem(itemId) {
   return { rateLimited: false, status: res.status, data: json && json.data ? json.data : null };
 }
 
+async function fetchItemWithWowheadFallback(itemId, skipAzeroth) {
+  let az = { rateLimited: false, status: 0, data: null };
+  if (!skipAzeroth) {
+    az = await fetchAzerothItem(itemId);
+  }
+  const hasAzEffects = az.data && Array.isArray(az.data.effects) && az.data.effects.length > 0;
+  if (hasAzEffects) {
+    return { rateLimited: az.rateLimited, status: az.status, data: az.data, source: 'azeroth' };
+  }
+  const wh = await fetchWowheadForeverItem(itemId, UA);
+  if (wh.ok && wh.data && (wh.data.effects.length > 0 || !az.data)) {
+    return {
+      rateLimited: az.rateLimited,
+      status: wh.status,
+      source: 'wowhead',
+      data: {
+        ...(az.data || {}),
+        name: (az.data && az.data.name) || wh.data.name,
+        itemLevel: (az.data && az.data.itemLevel) || wh.data.itemLevel,
+        effects: (wh.data.effects && wh.data.effects.length > 0) ? wh.data.effects : ((az.data && az.data.effects) || []),
+      },
+    };
+  }
+  return { rateLimited: az.rateLimited, status: az.status || wh.status, data: az.data, source: 'azeroth' };
+}
+
 function escMd(text) {
   return String(text || '').replace(/\|/g, '/').replace(/\r?\n/g, ' ');
 }
@@ -405,16 +432,10 @@ async function main() {
   for (const cfg of curatedList) {
     const id = String(cfg.itemID);
     const prevC = prevSnapshot && prevSnapshot.curatedEffects && prevSnapshot.curatedEffects[id];
-    if (rateLimited) {
-      if (prevC) nextCuratedEffects[id] = prevC;
-      continue;
-    }
-    const res = await fetchAzerothItem(id);
-    if (res.rateLimited) {
-      console.warn(`[warn] HTTP 429 from azeroth.wiki at curated item ${id}; keeping previous data for remaining items.`);
+    const res = await fetchItemWithWowheadFallback(id, rateLimited);
+    if (res.rateLimited && !rateLimited) {
+      console.warn(`[warn] HTTP 429 from azeroth.wiki at curated item ${id}; using Wowhead Forever fallback for remaining items.`);
       rateLimited = true;
-      if (prevC) nextCuratedEffects[id] = prevC;
-      continue;
     }
     if (res.data) {
       const effects = Array.isArray(res.data.effects)
@@ -518,15 +539,14 @@ async function main() {
     }
 
     // 4. Parser coverage check on new or effect-changed items (relics, trinkets, effect gear)
-    if (!rateLimited && auditTargets.length > 0 && MAX_AUDIT > 0) {
+    if (auditTargets.length > 0 && MAX_AUDIT > 0) {
       const batch = auditTargets.slice(0, MAX_AUDIT);
-      console.log(`Auditing ${batch.length}/${auditTargets.length} new/effect-changed items on azeroth.wiki...`);
+      console.log(`Auditing ${batch.length}/${auditTargets.length} new/effect-changed items (azeroth.wiki + Wowhead Forever fallback)...`);
       for (const target of batch) {
-        const res = await fetchAzerothItem(target.id);
-        if (res.rateLimited) {
-          console.warn(`[warn] HTTP 429 from azeroth.wiki during audit at item ${target.id}; stopping fetches.`);
+        const res = await fetchItemWithWowheadFallback(target.id, rateLimited);
+        if (res.rateLimited && !rateLimited) {
+          console.warn(`[warn] HTTP 429 from azeroth.wiki during audit at item ${target.id}; switching remaining fetches to Wowhead Forever.`);
           rateLimited = true;
-          break;
         }
         if (res.data && Array.isArray(res.data.effects)) {
           for (const eff of res.data.effects) {

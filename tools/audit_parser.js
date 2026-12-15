@@ -118,13 +118,17 @@ function matchesOneGearParser(rawDesc, triggerType) {
     return false;
   }
 
+  // Utility / non-gear-value effects (stealth, summons, decoys, instant-cast utility)
+  if (/cast instantly|summons\b|deceive|look-alike|alternates your attack speed|static electricity/i.test(low)) return true;
+
   // Procs
   if (/extra attack|additional attack/i.test(low)) return true;
   if (/(?:when struck|strikes you|hits you).*\d.*damage/i.test(low)) return true;
   if (/steals\s+\d[\d,]*\s+life|inflicts?\s+\d[\d,]*.*heals/i.test(low)) return true;
-  if (/(?:\d[\d,]*\s+to\s+\d[\d,]*|(?:inflicts?|deals?|for)\s+\d[\d,]*)\s+[a-z\s]*damage/i.test(low)) return true;
+  if (/(?:\d[\d,]*\s+to\s+\d[\d,]*|(?:inflicts?|deals?|dealing|causes?|causing|for)\s+\d[\d,]*)\s+[a-z\s]*damage/i.test(low)) return true;
   if (/restores?\s+\d[\d,]*(?:\s+to\s+\d[\d,]*)?\s+(?:mana|health)|heals?\s+.*\d/i.test(low)) return true;
-  if (/(?:chance|striking).*(?:increases?|grants?|strength|agility|haste|attack power|spell|crit|armor)/i.test(low)) return true;
+  if (/^defense\s*\+\d/i.test(low)) return true;
+  if (/(?:chance|striking|increases?|grants?).*(?:strength|agility|haste|attack speed|attack power|spell|crit|armor|defense\s*\+\d)/i.test(low)) return true;
 
   // Static Equip lines (mirroring Core/Parser.lua parseEquipStatLine)
   if (isIgnoredProfession(body)) return true;

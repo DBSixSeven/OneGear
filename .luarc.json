@@ -41,6 +41,8 @@
     "GetContainerItemLink",
     "GetNumTalentTabs",
     "GetTalentTabInfo",
+    "GetNumTalentGroups",
+    "GetActiveTalentGroup",
     "GetHitModifier",
     "GetSpellHitModifier",
     "GetExpertisePercent",

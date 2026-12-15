@@ -401,31 +401,69 @@ function Engine.GetVisibleScales()
     return visible
 end
 
+local function copyBoolMap(src)
+    local out = {}
+    if src then
+        for k, v in pairs(src) do
+            if v then
+                out[k] = true
+            end
+        end
+    end
+    return out
+end
+
+---Saves the currently checked Class & Custom Scales under the active spec profile.
+function Engine.SaveCurrentSpecScales()
+    local charDB = _G.OneGearCharDB
+    if not (charDB and charDB.visibleScales) then return end
+    local cfg = Engine.GetConfig()
+    if cfg.autoFollowSpec == false then return end
+
+    charDB.specScales = charDB.specScales or {}
+    local profileKey = charDB.activeSpecProfile or Compat.GetActiveSpecProfileKey()
+    charDB.activeSpecProfile = profileKey
+    charDB.specScales[profileKey] = copyBoolMap(charDB.visibleScales)
+end
+
 ---@return boolean
 function Engine.SyncToActiveSpec()
-    if not Compat.IS_RETAIL then return false end
     local charDB = _G.OneGearCharDB
     if not (charDB and charDB.visibleScales) then return false end
     local cfg = Engine.GetConfig()
     if cfg.autoFollowSpec == false then return false end
 
     local classFile = select(1, Compat.GetPlayerClass())
-    local specKey = Compat.DetectDefaultSpecKey(classFile)
-    if not specKey then return false end
-    local targetKey = classFile .. ":" .. specKey
+    local profileKey = Compat.GetActiveSpecProfileKey(classFile)
+    charDB.specScales = charDB.specScales or {}
 
-    local changed = false
-    local builtInPrefix = classFile .. ":"
+    local targetMap = charDB.specScales[profileKey]
+    if type(targetMap) ~= "table" then
+        if charDB.activeSpecProfile == nil and next(charDB.visibleScales) ~= nil then
+            targetMap = copyBoolMap(charDB.visibleScales)
+        else
+            local specKey = Compat.DetectDefaultSpecKey(classFile)
+            targetMap = { [classFile .. ":" .. specKey] = true }
+        end
+        charDB.specScales[profileKey] = targetMap
+    end
+
+    local changed = (charDB.activeSpecProfile ~= profileKey)
+    charDB.activeSpecProfile = profileKey
+
     for k, v in pairs(charDB.visibleScales) do
-        if v and k:sub(1, #builtInPrefix) == builtInPrefix and k ~= targetKey then
+        if v and not targetMap[k] then
             charDB.visibleScales[k] = nil
             changed = true
         end
     end
-    if not charDB.visibleScales[targetKey] then
-        charDB.visibleScales[targetKey] = true
-        changed = true
+    for k, v in pairs(targetMap) do
+        if v and not charDB.visibleScales[k] then
+            charDB.visibleScales[k] = true
+            changed = true
+        end
     end
+
     if changed then
         Engine.InvalidateCache()
     end
@@ -478,6 +516,7 @@ function Engine.CreateCustomScale(label, classFile, role, sourceScaleKey)
     if _G.OneGearCharDB then
         _G.OneGearCharDB.visibleScales = _G.OneGearCharDB.visibleScales or {}
         _G.OneGearCharDB.visibleScales[customKey] = true
+        Engine.SaveCurrentSpecScales()
     end
 
     Engine.InvalidateCache()
@@ -519,6 +558,13 @@ function Engine.DeleteCustomScale(scaleKey)
     if _G.OneGearCharDB and _G.OneGearCharDB.visibleScales then
         _G.OneGearCharDB.visibleScales[scaleKey] = nil
     end
+    if _G.OneGearCharDB and _G.OneGearCharDB.specScales then
+        for _, profileMap in pairs(_G.OneGearCharDB.specScales) do
+            if type(profileMap) == "table" then
+                profileMap[scaleKey] = nil
+            end
+        end
+    end
     Engine.InvalidateCache()
     return true
 end
@@ -540,6 +586,10 @@ end
 
 local function getParsedCached(itemLink, tooltipData, classFile, tooltipFrame)
     if not itemLink then return nil end
+    local cached = parseCache[itemLink]
+    if cached and isPopulatedParse(cached) then
+        return cached
+    end
     if tooltipData or tooltipFrame then
         local p = Parser.ParseItem(itemLink, tooltipData, classFile, tooltipFrame)
         if isPopulatedParse(p) then
@@ -547,7 +597,6 @@ local function getParsedCached(itemLink, tooltipData, classFile, tooltipFrame)
         end
         return p
     end
-    local cached = parseCache[itemLink]
     if cached then
         return cached
     end
@@ -690,6 +739,16 @@ local function computeComparison(parsed, scale, config, userOverrides, eqSnap, i
     return 0, {}, false, nil
 end
 
+local function readNonGearStat(apiFn, gearVal)
+    if not apiFn then return 0 end
+    local ok, raw = pcall(apiFn)
+    local val = ok and Compat.SafeNumber(raw) or nil
+    if val and val >= 0 then
+        return math_max(0, val - gearVal)
+    end
+    return 0
+end
+
 local function getForeverCaps(scale, config, eqSnap)
     if not Compat.IS_FOREVER or (config and config.enforceStatCaps == false) then
         return nil, nil, 0, 0
@@ -715,6 +774,10 @@ local function getForeverCaps(scale, config, eqSnap)
         end
     end
 
+    if hitCap <= 0 and expCap <= 0 then
+        return nil, nil, 0, 0
+    end
+
     local gearHit, gearExp = 0, 0
     for slot = 1, 18 do
         local p = eqSnap.bySlot[slot]
@@ -725,26 +788,16 @@ local function getForeverCaps(scale, config, eqSnap)
     end
 
     local nonGearHit = 0
-    if scale.role == "CASTER" or scale.role == "HEALER" then
-        if _G.GetSpellHitModifier then
-            local ok, mod = pcall(_G.GetSpellHitModifier)
-            if ok and type(mod) == "number" and mod >= 0 then
-                nonGearHit = math_max(0, mod - gearHit)
-            end
-        end
-    elseif _G.GetHitModifier then
-        local ok, mod = pcall(_G.GetHitModifier)
-        if ok and type(mod) == "number" and mod >= 0 then
-            nonGearHit = math_max(0, mod - gearHit)
-        end
+    if hitCap > 0 then
+        local hitApi = (scale.role == "CASTER" or scale.role == "HEALER")
+            and _G.GetSpellHitModifier
+            or _G.GetHitModifier
+        nonGearHit = readNonGearStat(hitApi, gearHit)
     end
 
     local nonGearExp = 0
-    if _G.GetExpertisePercent then
-        local ok, mhExp = pcall(_G.GetExpertisePercent)
-        if ok and type(mhExp) == "number" and mhExp >= 0 then
-            nonGearExp = math_max(0, mhExp - gearExp)
-        end
+    if expCap > 0 then
+        nonGearExp = readNonGearStat(_G.GetExpertisePercent, gearExp)
     end
 
     return hitCap, expCap, gearHit + nonGearHit, gearExp + nonGearExp
@@ -826,6 +879,12 @@ function Engine.EvaluateItem(itemLink, tooltipData, isEquippedInspect, tooltipFr
         if not instantInvType or instantInvType == "" or NON_COMBAT_EQUIP_LOCS[instantInvType] then
             return nil
         end
+    end
+
+    local eqPrefix = itemLink .. (isEquippedInspect and "|1|" or "|0|")
+    local fastCached = evalCache[eqPrefix .. "1"] or evalCache[eqPrefix .. "0"]
+    if fastCached then
+        return fastCached
     end
 
     local classFile = select(1, Compat.GetPlayerClass())

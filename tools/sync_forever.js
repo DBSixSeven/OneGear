@@ -10,6 +10,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { fetchWowheadForeverItem } = require('./wowhead_forever');
 
 const ROOT = path.resolve(__dirname, '..');
 const WEIGHTS_OUT = path.join(ROOT, 'Data', 'Weights_Forever.lua');
@@ -561,20 +562,33 @@ async function syncOverrides() {
 
   const outItems = [];
   let fetched = 0;
+  let wowheadFallbackCount = 0;
 
   for (const item of manifest) {
     const url = `${AZEROTH_API}/${item.itemID}`;
     const res = await fetch(url, { headers: UA });
-    if (res.status === 429) {
-      throw new Error(`HTTP 429 Rate Limited by azeroth.wiki at item ${item.itemID}. Stopping cleanly per API policy.`);
-    }
     let azData = null;
-    if (res.ok) {
+    if (res.status === 429) {
+      console.warn(`  [warn] HTTP 429 Rate Limited by azeroth.wiki at item ${item.itemID}; trying Wowhead Forever fallback...`);
+    } else if (res.ok) {
       const json = await res.json();
       azData = json && json.data ? json.data : null;
-      fetched++;
+      if (azData) fetched++;
     } else {
-      console.warn(`  [warn] azeroth.wiki returned ${res.status} for ${item.itemID} (${item.name})`);
+      console.warn(`  [warn] azeroth.wiki returned ${res.status} for ${item.itemID} (${item.name}); trying Wowhead Forever fallback...`);
+    }
+
+    if (!azData || !Array.isArray(azData.effects) || azData.effects.length === 0) {
+      const wh = await fetchWowheadForeverItem(item.itemID, UA);
+      if (wh.ok && wh.data && (wh.data.effects.length > 0 || !azData)) {
+        azData = {
+          ...(azData || {}),
+          name: (azData && azData.name) || wh.data.name,
+          itemLevel: (azData && azData.itemLevel) || wh.data.itemLevel,
+          effects: (wh.data.effects && wh.data.effects.length > 0) ? wh.data.effects : ((azData && azData.effects) || []),
+        };
+        wowheadFallbackCount++;
+      }
     }
 
     const parsed = parseEffectsFromAzeroth(azData, item);
@@ -646,7 +660,7 @@ async function syncOverrides() {
   if (!DRY_RUN) {
     fs.writeFileSync(OVERRIDES_OUT, lines.join('\n') + '\n', 'utf8');
   }
-  console.log(`[Overrides] Verified ${fetched}/${manifest.length} items from azeroth.wiki -> ${DRY_RUN ? '(dry-run)' : OVERRIDES_OUT}`);
+  console.log(`[Overrides] Verified ${fetched}/${manifest.length} items from azeroth.wiki (${wowheadFallbackCount} via Wowhead Forever fallback) -> ${DRY_RUN ? '(dry-run)' : OVERRIDES_OUT}`);
 }
 
 const DB_STAT_ID_MAP = {

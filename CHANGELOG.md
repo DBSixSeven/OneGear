@@ -1,5 +1,10 @@
 # OneGear Changelog
 
+## 1.1.7
+- **Per-Spec Scale Memory & Auto-Switching:** OneGear now remembers which **Class & Custom Scales** you have checked separately for each Retail specialization and WoW Forever dual-spec slot, automatically switching your active scores whenever you swap specs (toggleable in `/og` and **Settings → AddOns → OneGear**).
+- **Retail 12.1.7 Compatibility & Smoother Bag Hover FPS:** Fixed live Retail (`12.1.7`) flagging OneGear as incompatible/out of date, and fixed repeated item re-parsing while hovering items in your bags for noticeably smoother frame rates.
+- **Forever Loot-Roll Error Fix & New Effect Support:** Fixed a Lua error during group loot rolls and Hit/Expertise cap checks when the game protects combat numbers, and added recognition for 10 additional Forever weapon and trinket effects (including *Searing Blade*, *Blade of the Basilisk*, and *Eskhandar's Right Claw*).
+
 ## 1.1.6
 - **More Accurate Weapon & Set Bonus Scoring:** Fixed tooltip parsing for weapon damage ranges and localized set-bonus lines so DPS and set-bonus gains/breaks are evaluated reliably.
 - **Retail & Forever Reliability Fixes:** Improved item-stat fallback accuracy across Retail and WoW Forever, and cleaned up internal stat-cap and UI handling.

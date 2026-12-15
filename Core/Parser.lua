@@ -419,6 +419,16 @@ local function extractStatsFromPhrase(phrase)
                             addStat(stats, key, parseNumber(numB))
                             found = true
                         end
+                    else
+                        -- Pattern C: "<stat> +<num>[%]" (e.g. "Defense +48")
+                        local nameC, numC = part:match("^([%a%s]+)%s+%+(%d[%d,%.]*)%%?$")
+                        if nameC and numC then
+                            local key = lookupStatName(nameC)
+                            if key then
+                                addStat(stats, key, parseNumber(numC))
+                                found = true
+                            end
+                        end
                     end
                 end
             end
@@ -474,6 +484,7 @@ local UTILITY_EFFECT_KEYWORDS = {
     "stealth", "sneak", "invisib", "teleport", "water breathing", "underwater", "swim",
     "feign", "protective enchantments", "cast instantly", "disguise", "transform",
     "can only be used", "summons", "unlock", "teaches",
+    "deceive", "look-alike", "alternates your attack speed", "static electricity",
 }
 
 local function isUtilityEffectText(body)
@@ -508,7 +519,7 @@ local function looksLikeProcText(low)
     end
     return low:find("when struck") or low:find("extra attack")
         or low:find("additional attack") or low:find("steals %d") or low:find("striking")
-        or (low:find("damage") and (low:find("inflicts") or low:find("inflicting") or low:find("causing") or low:find("deals"))
+        or (low:find("damage") and (low:find("inflicts") or low:find("inflicting") or low:find("causing") or low:find("causes") or low:find("deals") or low:find("dealing"))
             and not low:find("by up to") and not low:find("melee attacks") and not low:find("weapon attack"))
 end
 
@@ -878,7 +889,7 @@ local function parseEquipStatLine(body, stats, effects, classFile)
     -- 9. Haste / Expertise / ArmorPen / SpellPen
     if not parsedAny then
         local haste = text:match("^[Ii]ncreases your attack and casting speed by (%d[%d,%.]*)%%%.?$")
-            or text:match("^[Ii]ncreases attack speed by (%d[%d,%.]*)%%%.?$")
+            or text:match("^[Ii]ncreases your? [Aa]ttack [Ss]peed by (%d[%d,%.]*)%%%.?$")
             or text:match("^[Ii]ncreases your haste rating by (%d[%d,%.]*)%.?$")
             or text:match("^[Ii]mproves haste rating by (%d[%d,%.]*)%.?$")
             or text:match("^[Ii]mproves your haste rating by (%d[%d,%.]*)%.?$")
@@ -1269,11 +1280,21 @@ local function parseProcEffect(prefix, body, effects)
         dMin = body:match("for%s+(%d[%d,]*)%s+[%a%s]*damage")
             or body:match("[Ii]nflicts%s+(%d[%d,]*)%s+[%a%s]*damage")
             or body:match("[Dd]eals%s+(%d[%d,]*)%s+[%a%s]*damage")
+            or body:match("[Dd]ealing%s+(%d[%d,]*)%s+[%a%s]*damage")
             or body:match("[Tt]akes?%s+(%d[%d,]*)%s+[%a%s]*damage")
             or body:match("[Ss]uffers?%s+(%d[%d,]*)%s+[%a%s]*damage")
             or body:match("[Ii]nflicting%s+(%d[%d,]*)%s+[%a%s]*damage")
             or body:match("[Cc]ausing%s+(%d[%d,]*)%s+[%a%s]*damage")
+            or body:match("[Cc]auses%s+(%d[%d,]*)%s+[%a%s]*damage")
         dMax = dMin
+        if dMin then
+            local dotDmg = body:match("and an additional%s+(%d[%d,]*)%s+[%a%s]*damage")
+            if dotDmg then
+                local total = (parseNumber(dMin) or 0) + (parseNumber(dotDmg) or 0)
+                dMin = tostring(total)
+                dMax = dMin
+            end
+        end
     end
     if dMin then
         table_insert(effects, {

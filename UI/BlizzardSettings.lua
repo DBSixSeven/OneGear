@@ -181,15 +181,14 @@ function BlizzardSettings.Initialize()
     createCheck("hideUnusableItems", L["Hide unusable items (when Shift held)"], false,
         L["Suppress OneGear lines on armor or weapons your class cannot equip."], invalidateNoArrows)
 
-    if Compat.IS_RETAIL then
-        createCheck("autoFollowSpec", "Auto-follow active specialization", true,
-            nil, function()
-                if Engine.SyncToActiveSpec then
-                    Engine.SyncToActiveSpec()
-                end
-                Engine.InvalidateCache()
-            end)
-    end
+    createCheck("autoFollowSpec", "Save & switch scales per spec", true,
+        "Remembers your checked Class & Custom Scales separately for each specialization / dual spec and switches automatically when you change spec.",
+        function(val)
+            if val and Engine.SyncToActiveSpec then
+                Engine.SyncToActiveSpec()
+            end
+            Engine.InvalidateCache()
+        end)
 
     -- 3. Heuristics & Proc Math
     addHeader(layout, L["Heuristics & Proc Math"])

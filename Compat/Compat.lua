@@ -124,6 +124,8 @@
 ---@class OneGearCharDB
 ---@field initialized? boolean
 ---@field visibleScales? table<string, boolean>
+---@field specScales? table<string, table<string, boolean>>
+---@field activeSpecProfile? string
 
 ---@class OneGearAddon
 ---@field ADDON_NAME string
@@ -159,7 +161,7 @@ local string_sub = string.sub
 local string_match = string.match
 
 OG.ADDON_NAME = ADDON_NAME
-OG.VERSION = "1.1.6"
+OG.VERSION = "1.1.7"
 OG.LOGO_TEXTURE = "Interface\\AddOns\\OneGear\\Textures\\Logo"
 
 local Compat = {}
@@ -487,6 +489,46 @@ function Compat.DetectDefaultSpecKey(classFile)
     end
 
     return DEFAULT_CLASS_SPEC[classFile] or "retribution"
+end
+
+---Returns a stable profile key for the currently active specialization or dual-spec slot.
+---@param classFile? string
+---@return string
+function Compat.GetActiveSpecProfileKey(classFile)
+    if not Compat.IS_RETAIL then
+        local numGroups = 1
+        if GetNumTalentGroups then
+            local ok, n = pcall(GetNumTalentGroups)
+            if ok and type(n) == "number" and n > 1 then
+                numGroups = n
+            end
+        elseif GetNumSpecGroups then
+            local ok, n = pcall(GetNumSpecGroups)
+            if ok and type(n) == "number" and n > 1 then
+                numGroups = n
+            end
+        end
+
+        if numGroups > 1 then
+            local activeGroup = nil
+            if GetActiveTalentGroup then
+                local ok, g = pcall(GetActiveTalentGroup)
+                if ok and type(g) == "number" and g >= 1 then
+                    activeGroup = g
+                end
+            elseif GetActiveSpecGroup then
+                local ok, g = pcall(GetActiveSpecGroup)
+                if ok and type(g) == "number" and g >= 1 then
+                    activeGroup = g
+                end
+            end
+            if activeGroup then
+                return "group:" .. activeGroup
+            end
+        end
+    end
+
+    return "spec:" .. Compat.DetectDefaultSpecKey(classFile)
 end
 
 -- Item usability & dual-wield rules

@@ -47,6 +47,8 @@ f:RegisterEvent("PLAYER_LEVEL_UP")
 pcall(f.RegisterEvent, f, "CHARACTER_POINTS_CHANGED")
 pcall(f.RegisterEvent, f, "PLAYER_SPECIALIZATION_CHANGED")
 pcall(f.RegisterEvent, f, "TRAIT_CONFIG_UPDATED")
+pcall(f.RegisterEvent, f, "ACTIVE_TALENT_GROUP_CHANGED")
+pcall(f.RegisterEvent, f, "PLAYER_TALENT_UPDATE")
 
 f:SetScript("OnEvent", function(self, event, arg1)
     if event == "ADDON_LOADED" and arg1 == ADDON_NAME then
@@ -73,7 +75,10 @@ f:SetScript("OnEvent", function(self, event, arg1)
             local defaultSpec = Compat.DetectDefaultSpecKey(classFile)
             local defKey = classFile .. ":" .. defaultSpec
             _G.OneGearCharDB.visibleScales[defKey] = true
-        elseif Compat.IS_RETAIL and Engine.SyncToActiveSpec then
+            if Engine.SyncToActiveSpec then
+                Engine.SyncToActiveSpec()
+            end
+        elseif Engine.SyncToActiveSpec then
             Engine.SyncToActiveSpec()
         end
 
@@ -100,12 +105,14 @@ f:SetScript("OnEvent", function(self, event, arg1)
         local activeName = vis[1] and vis[1].label or "Default"
         print(string_format("|cff66ccffOneGear v%s|r loaded (%s, %s). Type |cffffffff/og|r for options.",
             OG.VERSION, Compat.FLAVOR, activeName))
-    elseif event == "PLAYER_SPECIALIZATION_CHANGED" then
-        if arg1 == nil or arg1 == "player" then
-            if Compat.IS_RETAIL and Engine.SyncToActiveSpec then
-                Engine.SyncToActiveSpec()
+    elseif event == "PLAYER_SPECIALIZATION_CHANGED" or event == "ACTIVE_TALENT_GROUP_CHANGED" or event == "PLAYER_TALENT_UPDATE" then
+        if event ~= "PLAYER_SPECIALIZATION_CHANGED" or arg1 == nil or arg1 == "player" then
+            local switched = Engine.SyncToActiveSpec and Engine.SyncToActiveSpec()
+            if not switched then
+                Engine.InvalidateCache()
+            elseif UI and UI.RefreshShown then
+                UI.RefreshShown()
             end
-            Engine.InvalidateCache()
         end
     elseif event == "PLAYER_EQUIPMENT_CHANGED" or event == "CHARACTER_POINTS_CHANGED" or event == "TRAIT_CONFIG_UPDATED" then
         Engine.InvalidateCache()
