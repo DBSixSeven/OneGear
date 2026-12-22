@@ -1,5 +1,10 @@
 # OneGear Changelog
 
+## 1.1.9
+- **Tier 1 Raid Token Evaluation (WoW Forever):** Added spec-aware scoring, redeemed item names, and green upgrade arrows for **Harbinger**, **Sentinel**, and **Warden** Corrupted Tier 1 tokens across all 9 Forever classes.
+- **Expanded Dungeon & Raid Effect Recognition:** Added support for 60+ additional Forever item effects — including Expertise (`Reduces chance to be Dodged or Parried by X%`), weapon skill (`Increased Swords/Daggers/Maces/Bows/... +N`), capitalized tank stats (`Block Value`, `Block`, `Dodge`, `Parry`), creature-specific spell damage, lifesteal (*Spire of Hakkar*), and utility/CC procs — eliminating `Unparsed effect` warnings across Forever dungeons and raids.
+- **Updated Forever Stat Weights & Curated Items:** Synced the latest Forever stat weights, curated overrides, and item effect database.
+
 ## 1.1.8
 - **Slider Layout Fix (Retail & Forever):** Fixed slider min/max labels overflowing the left edge of the `/og` options window on **Heuristics** and **Arrows & UI**.
 

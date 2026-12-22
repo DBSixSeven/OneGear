@@ -163,11 +163,15 @@ local function onTooltipItem(tooltip, data)
 
     for _, res in ipairs(rowsToShow) do
         local s = res.scale
+        local labelPart = string_format("|cff%s%s|r", s.colorHex, s.label)
+        if res.tokenRewardName then
+            labelPart = labelPart .. string_format(" |cff99bbff(%s)|r", res.tokenRewardName)
+        end
         local headerLeft
         if showSummary then
-            headerLeft = string_format("|cff%s%s|r: |cffffffff%.1f|r", s.colorHex, s.label, res.totalScore)
+            headerLeft = string_format("%s: |cffffffff%.1f|r", labelPart, res.totalScore)
         else
-            headerLeft = string_format("|cff%s%s|r", s.colorHex, s.label)
+            headerLeft = labelPart
         end
         local headerRight = formatDelta(res, config)
         tooltip:AddDoubleLine(headerLeft, headerRight)

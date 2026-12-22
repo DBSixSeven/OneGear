@@ -21,7 +21,17 @@ const WOWSIMS_RAW = 'https://raw.githubusercontent.com/wowsims/forever/master';
 const WOWSIMS_DB_URL = `${WOWSIMS_RAW}/assets/database/db.json`;
 const AZEROTH_API = 'https://azeroth.wiki/api/forever/items';
 const EFFECTS_OUT = path.join(ROOT, 'Data', 'ItemEffects_Forever.lua');
-const UA = { 'User-Agent': 'OneGear-DataSync/1.0.5' };
+const TOKENS_PATH = path.join(ROOT, 'Data', 'Tokens_Forever.lua');
+const METAFORGE_API = 'https://metaforge.app/api/wow-forever';
+const UA = { 'User-Agent': 'OneGear-DataSync/1.1 (github.com/DBSixSeven/OneGear)' };
+
+function getMetaForgeHeaders() {
+  const headers = { ...UA };
+  if (process.env.METAFORGE_API_KEY) {
+    headers['X-API-Key'] = process.env.METAFORGE_API_KEY;
+  }
+  return headers;
+}
 
 const args = new Set(process.argv.slice(2));
 const WEIGHTS_ONLY = args.has('--weights-only');
@@ -820,6 +830,29 @@ async function syncItemEffects() {
   console.log(`[ItemEffects] Generated ${itemsOut.length} items -> ${DRY_RUN ? '(dry-run)' : EFFECTS_OUT}`);
 }
 
+async function checkMetaForgeTokens() {
+  try {
+    const tokensSrc = fs.existsSync(TOKENS_PATH) ? fs.readFileSync(TOKENS_PATH, 'utf8') : '';
+    const res = await fetch(`${METAFORGE_API}/items/list?search=Corrupted&limit=50`, {
+      headers: getMetaForgeHeaders(),
+    });
+    if (!res.ok) {
+      console.warn(`[MetaForge] Token check skipped (HTTP ${res.status})`);
+      return;
+    }
+    const json = await res.json();
+    const tokens = (json.items || []).filter(i => /^Corrupted .+ of the (Harbinger|Sentinel|Warden)$/i.test(i.name || ''));
+    const unmapped = tokens.filter(t => !tokensSrc.includes(`[${t.id}]`));
+    if (unmapped.length > 0) {
+      console.log(`[MetaForge] Found ${unmapped.length} new tier token(s) not yet in Tokens_Forever.lua: ${unmapped.map(t => `${t.id} (${t.name})`).join(', ')}`);
+    } else {
+      console.log(`[MetaForge] Verified ${tokens.length} Corrupted tier token(s) against Tokens_Forever.lua.`);
+    }
+  } catch (err) {
+    console.warn(`[MetaForge] Token check warning: ${err.message}`);
+  }
+}
+
 async function main() {
   if (EFFECTS_ONLY) {
     await syncItemEffects();
@@ -830,6 +863,7 @@ async function main() {
     await syncOverrides();
     await syncItemEffects();
   }
+  await checkMetaForgeTokens();
 }
 
 main().catch(err => {

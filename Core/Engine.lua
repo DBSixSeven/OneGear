@@ -871,13 +871,17 @@ end
 function Engine.EvaluateItem(itemLink, tooltipData, isEquippedInspect, tooltipFrame)
     if not itemLink then return nil end
 
-    local _, _, _, instantInvType, _, instantClassID = Compat.GetItemInfoInstant(itemLink)
-    if instantClassID ~= nil then
-        if instantClassID ~= 2 and instantClassID ~= 4 then
-            return nil
-        end
-        if not instantInvType or instantInvType == "" or NON_COMBAT_EQUIP_LOCS[instantInvType] then
-            return nil
+    local tokenID = Compat.GetItemIDFromLink(itemLink)
+    local tokenInfo = tokenID and OG.Data and OG.Data.Tokens and OG.Data.Tokens[tokenID] or nil
+    if not tokenInfo then
+        local _, _, _, instantInvType, _, instantClassID = Compat.GetItemInfoInstant(itemLink)
+        if instantClassID ~= nil then
+            if instantClassID ~= 2 and instantClassID ~= 4 then
+                return nil
+            end
+            if not instantInvType or instantInvType == "" or NON_COMBAT_EQUIP_LOCS[instantInvType] then
+                return nil
+            end
         end
     end
 
@@ -889,6 +893,170 @@ function Engine.EvaluateItem(itemLink, tooltipData, isEquippedInspect, tooltipFr
 
     local classFile = select(1, Compat.GetPlayerClass())
     local level = Compat.GetPlayerLevel()
+
+    local function evaluateParsedForScale(parsedItem, scale, itemUsable, itemUnusableReason, config, userOverrides, eqSnap)
+        local rawBaseScore = Heuristics.ScoreStats(parsedItem.baseStats, scale.weights)
+        local effRes = Heuristics.EvaluateEffects(parsedItem, scale, config, userOverrides)
+        local rawCompareScore, replacedList, isEquipped, compareNote = computeComparison(
+            parsedItem, scale, config, userOverrides, eqSnap, isEquippedInspect
+        )
+        local candCapDelta, repCapDelta, hitNote, expNote = computeCapAdjustments(
+            parsedItem, replacedList, isEquipped, scale, config, eqSnap
+        )
+        local baseScore = rawBaseScore + candCapDelta
+        local compareScore = rawCompareScore and math_max(0, rawCompareScore + repCapDelta) or nil
+        local setRes = isEquipped
+            and { netScore = 0, gained = 0, lost = 0, notes = {} }
+            or Heuristics.EvaluateSetDelta(parsedItem, replacedList, scale, config, eqSnap.setMap)
+
+        local totalScore = baseScore + effRes.totalScore + setRes.netScore
+        local deltaPct = 0
+        local isUpgrade = false
+
+        if not isEquipped and compareScore ~= nil then
+            if compareScore > 0.01 then
+                deltaPct = ((totalScore - compareScore) / compareScore) * 100
+                isUpgrade = (totalScore > compareScore + 0.05)
+            elseif totalScore > 0.05 then
+                deltaPct = 100
+                isUpgrade = true
+            elseif itemUsable and (compareNote == "Empty slot" or compareNote == "Empty OH" or compareNote == "Empty MH")
+                and (parsedItem.unparsedEffects and #parsedItem.unparsedEffects > 0) then
+                deltaPct = 100
+                isUpgrade = true
+            end
+        end
+
+        local breakdown = {}
+        if hitNote then table_insert(breakdown, hitNote) end
+        if expNote then table_insert(breakdown, expNote) end
+        for _, line in ipairs(effRes.breakdown) do
+            table_insert(breakdown, line)
+        end
+        for _, line in ipairs(setRes.notes) do
+            table_insert(breakdown, line)
+        end
+
+        return {
+            scale           = scale,
+            baseScore       = baseScore,
+            effectScore     = effRes.totalScore,
+            setDelta        = setRes.netScore,
+            totalScore      = totalScore,
+            compareScore    = compareScore,
+            deltaPct        = deltaPct,
+            isUpgrade       = isUpgrade,
+            isEquipped      = isEquipped,
+            usable          = itemUsable,
+            usabilityNote   = (not itemUsable) and itemUnusableReason or compareNote,
+            breakdown       = breakdown,
+            hasUnparsed     = effRes.hasUnparsed,
+            unparsedEffects = parsedItem.unparsedEffects,
+            sourceTag       = effRes.sourceTag,
+        }
+    end
+
+    if tokenInfo then
+        local eqSnap = getEquippedSnapshot(classFile)
+        local config = Engine.GetConfig()
+        local db = _G.OneGearDB
+        local userOverrides = db and db.userOverrides or nil
+        local visibleScales = Engine.GetVisibleScales()
+        local classEntry = tokenInfo.classes and tokenInfo.classes[classFile] or nil
+
+        local results = {}
+        local primaryParsed = nil
+        local usedFallback = false
+        local pendingLoad = false
+
+        for _, scale in ipairs(visibleScales) do
+            local rewardID = nil
+            if type(classEntry) == "number" then
+                rewardID = classEntry
+            elseif type(classEntry) == "table" then
+                rewardID = classEntry[scale.key]
+                    or (classEntry._byRole and classEntry._byRole[scale.role])
+                    or classEntry.default
+            end
+
+            if not rewardID then
+                table_insert(results, {
+                    scale = scale, baseScore = 0, effectScore = 0, setDelta = 0, totalScore = 0,
+                    deltaPct = 0, isUpgrade = false, isEquipped = false,
+                    usable = false, usabilityNote = "Wrong Class Token",
+                    breakdown = {}, hasUnparsed = false, unparsedEffects = {},
+                })
+            else
+                local rewardLink = "item:" .. rewardID
+                local liveName = Compat.GetItemInfo(rewardLink)
+                local rewardParsed = liveName and getParsedCached(rewardLink, nil, classFile, nil) or nil
+                local hasLiveStats = rewardParsed ~= nil
+                    and rewardParsed.name ~= nil
+                    and rewardParsed.equipLoc ~= nil and rewardParsed.equipLoc ~= ""
+                    and next(rewardParsed.baseStats) ~= nil
+
+                if not hasLiveStats then
+                    if C_Item and C_Item.RequestLoadItemDataByID then
+                        pcall(C_Item.RequestLoadItemDataByID, rewardID)
+                    end
+                    local fb = OG.Data and OG.Data.TokenRewardStats and OG.Data.TokenRewardStats[rewardID]
+                    if fb then
+                        usedFallback = true
+                        rewardParsed = {
+                            itemID = rewardID,
+                            itemLink = rewardLink,
+                            name = fb.name,
+                            itemLevel = fb.ilvl or 70,
+                            reqLevel = 60,
+                            equipLoc = fb.equipLoc,
+                            classID = 4,
+                            baseStats = fb.stats or {},
+                            effects = {},
+                            setBonuses = {},
+                            unparsedEffects = {},
+                            lineCount = 1,
+                            rawTextLower = "",
+                        }
+                    else
+                        pendingLoad = true
+                    end
+                end
+
+                if rewardParsed and not pendingLoad then
+                    primaryParsed = primaryParsed or rewardParsed
+                    local rUsable, rReason = Compat.CanClassUseItem(
+                        classFile, level, rewardParsed.classID, rewardParsed.subClassID, rewardParsed.equipLoc
+                    )
+                    if usedFallback and rReason == "Unusable" then
+                        rUsable = true
+                        rReason = nil
+                    end
+                    local res = evaluateParsedForScale(rewardParsed, scale, rUsable, rReason, config, userOverrides, eqSnap)
+                    res.tokenRewardName = rewardParsed.name
+                    table_insert(res.breakdown, 1, "Token -> " .. (rewardParsed.name or ("Item " .. rewardID)))
+                    table_insert(results, res)
+                end
+            end
+        end
+
+        if pendingLoad or #results == 0 then
+            return nil
+        end
+
+        local bundle = {
+            parsed = primaryParsed or {
+                itemID = tokenID, itemLink = itemLink, itemLevel = 65, reqLevel = 60,
+                equipLoc = "", baseStats = {}, effects = {}, setBonuses = {},
+                unparsedEffects = {}, lineCount = 1, rawTextLower = "",
+            },
+            results = results,
+        }
+        if not usedFallback then
+            evalCache[eqPrefix .. "1"] = bundle
+        end
+        return bundle
+    end
+
     local parsed = getParsedCached(itemLink, tooltipData, classFile, tooltipFrame)
     if not parsed or (parsed.classID ~= 2 and parsed.classID ~= 4) then
         return nil
@@ -919,65 +1087,7 @@ function Engine.EvaluateItem(itemLink, tooltipData, isEquippedInspect, tooltipFr
 
     local results = {}
     for _, scale in ipairs(visibleScales) do
-        local rawBaseScore = Heuristics.ScoreStats(parsed.baseStats, scale.weights)
-        local effRes = Heuristics.EvaluateEffects(parsed, scale, config, userOverrides)
-        local rawCompareScore, replacedList, isEquipped, compareNote = computeComparison(
-            parsed, scale, config, userOverrides, eqSnap, isEquippedInspect
-        )
-        local candCapDelta, repCapDelta, hitNote, expNote = computeCapAdjustments(
-            parsed, replacedList, isEquipped, scale, config, eqSnap
-        )
-        local baseScore = rawBaseScore + candCapDelta
-        local compareScore = rawCompareScore and math_max(0, rawCompareScore + repCapDelta) or nil
-        local setRes = isEquipped
-            and { netScore = 0, gained = 0, lost = 0, notes = {} }
-            or Heuristics.EvaluateSetDelta(parsed, replacedList, scale, config, eqSnap.setMap)
-
-        local totalScore = baseScore + effRes.totalScore + setRes.netScore
-        local deltaPct = 0
-        local isUpgrade = false
-
-        if not isEquipped and compareScore ~= nil then
-            if compareScore > 0.01 then
-                deltaPct = ((totalScore - compareScore) / compareScore) * 100
-                isUpgrade = (totalScore > compareScore + 0.05)
-            elseif totalScore > 0.05 then
-                deltaPct = 100
-                isUpgrade = true
-            elseif usable and (compareNote == "Empty slot" or compareNote == "Empty OH" or compareNote == "Empty MH")
-                and (parsed.unparsedEffects and #parsed.unparsedEffects > 0) then
-                deltaPct = 100
-                isUpgrade = true
-            end
-        end
-
-        local breakdown = {}
-        if hitNote then table_insert(breakdown, hitNote) end
-        if expNote then table_insert(breakdown, expNote) end
-        for _, line in ipairs(effRes.breakdown) do
-            table_insert(breakdown, line)
-        end
-        for _, line in ipairs(setRes.notes) do
-            table_insert(breakdown, line)
-        end
-
-        table_insert(results, {
-            scale           = scale,
-            baseScore       = baseScore,
-            effectScore     = effRes.totalScore,
-            setDelta        = setRes.netScore,
-            totalScore      = totalScore,
-            compareScore    = compareScore,
-            deltaPct        = deltaPct,
-            isUpgrade       = isUpgrade,
-            isEquipped      = isEquipped,
-            usable          = usable,
-            usabilityNote   = (not usable) and unusableReason or compareNote,
-            breakdown       = breakdown,
-            hasUnparsed     = effRes.hasUnparsed,
-            unparsedEffects = parsed.unparsedEffects,
-            sourceTag       = effRes.sourceTag,
-        })
+        table_insert(results, evaluateParsedForScale(parsed, scale, usable, unusableReason, config, userOverrides, eqSnap))
     end
 
     local out = {
@@ -1001,24 +1111,29 @@ end
 function Engine.IsItemLinkUpgrade(itemLink, checkPlayerLevel, tooltipData)
     if type(itemLink) ~= "string" or itemLink == "" then return false end
 
-    local _, _, _, invType, _, classID, subClassID = Compat.GetItemInfoInstant(itemLink)
-    if classID ~= 2 and classID ~= 4 then
-        return false
-    end
-    if not invType or invType == "" or NON_COMBAT_EQUIP_LOCS[invType] then
-        return false
+    local tokenID = Compat.GetItemIDFromLink(itemLink)
+    local isToken = tokenID and OG.Data and OG.Data.Tokens and OG.Data.Tokens[tokenID] ~= nil
+    if not isToken then
+        local _, _, _, invType, _, classID, subClassID = Compat.GetItemInfoInstant(itemLink)
+        if classID ~= 2 and classID ~= 4 then
+            return false
+        end
+        if not invType or invType == "" or NON_COMBAT_EQUIP_LOCS[invType] then
+            return false
+        end
+
+        local classFile = select(1, Compat.GetPlayerClass())
+        if not Compat.GetCompareSlots(invType, classFile, nil, subClassID) then
+            return false
+        end
+        local level = Compat.GetPlayerLevel()
+        local usable = Compat.CanClassUseItem(classFile, level, classID, subClassID, invType)
+        if not usable then
+            return false
+        end
     end
 
-    local classFile = select(1, Compat.GetPlayerClass())
-    if not Compat.GetCompareSlots(invType, classFile, nil, subClassID) then
-        return false
-    end
     local level = Compat.GetPlayerLevel()
-    local usable = Compat.CanClassUseItem(classFile, level, classID, subClassID, invType)
-    if not usable then
-        return false
-    end
-
     local name, _, _, _, reqLevel = Compat.GetItemInfo(itemLink)
     if not name then
         return nil

@@ -22,9 +22,13 @@ jobs:
           node-version: '22'
 
       - name: Run Forever data sync
+        env:
+          METAFORGE_API_KEY: ${{ secrets.METAFORGE_API_KEY }}
         run: node tools/sync_forever.js
 
       - name: Check Forever item changes, buffs/nerfs & new items
+        env:
+          METAFORGE_API_KEY: ${{ secrets.METAFORGE_API_KEY }}
         run: node tools/check_item_changes.js --status-out /tmp/item_changes_status.json
 
       - name: Push synced Forever data branch if changed

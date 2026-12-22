@@ -108,6 +108,7 @@
 ---@field hasUnparsed boolean
 ---@field unparsedEffects string[]
 ---@field sourceTag? string
+---@field tokenRewardName? string
 
 ---@class OneGearEvalBundle
 ---@field parsed OneGearParsedItem
@@ -161,7 +162,7 @@ local string_sub = string.sub
 local string_match = string.match
 
 OG.ADDON_NAME = ADDON_NAME
-OG.VERSION = "1.1.8"
+OG.VERSION = "1.1.9"
 OG.LOGO_TEXTURE = "Interface\\AddOns\\OneGear\\Textures\\Logo"
 
 local Compat = {}
@@ -551,6 +552,13 @@ local NON_COMBAT_EQUIP_LOCS = Compat.NON_COMBAT_EQUIP_LOCS
 function Compat.IsCombatGearLink(itemLink)
     if type(itemLink) ~= "string" or itemLink == "" then return false end
     ---@cast itemLink string
+    local tokens = OG.Data and OG.Data.Tokens
+    if tokens then
+        local id = Compat.GetItemIDFromLink(itemLink)
+        if id and tokens[id] then
+            return true
+        end
+    end
     local _, _, _, invType, _, classID = Compat.GetItemInfoInstant(itemLink)
     if classID ~= CLASS_ITEM_WEAPON and classID ~= CLASS_ITEM_ARMOR then
         return false
