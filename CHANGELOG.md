@@ -1,5 +1,8 @@
 # OneGear Changelog
 
+## 1.1.11
+- **Complete Multi-Language UI Translations:** Localized all newer settings, Forever Hit/Expertise cap controls, and the **Compare** tab across all 11 supported client languages (`deDE`, `frFR`, `esES`/`esMX`, `ptBR`, `itIT`, `ruRU`, `koKR`, `zhCN`, `zhTW`, and `enUS`/`enGB`).
+
 ## 1.1.10
 - **Side-by-Side Item Compare Tab (`/og compare`):** Drag and drop any two items, Shift-click links, or enter Item IDs to compare stats, proc/effect math, total scores, and `%` difference under any scale (with **Swap A ↔ B** and **Load Equipped -> A** shortcuts).
 - **Normalized Scale Scores:** Added an optional **"Normalize scale scores (sum weights to 1.0)"** setting under `/og` and **Settings → AddOns → OneGear** so scores across different specs and imported Pawn/Raidbots strings share a comparable scale.

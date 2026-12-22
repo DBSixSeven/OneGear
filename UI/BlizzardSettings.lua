@@ -180,15 +180,15 @@ function BlizzardSettings.Initialize()
         L["Omit the 'OneGear vX.Y.Z' title line above tooltip results."], invalidateNoArrows)
     createCheck("hideUnusableItems", L["Hide unusable items (when Shift held)"], false,
         L["Suppress OneGear lines on armor or weapons your class cannot equip."], invalidateNoArrows)
-    createCheck("normalizeValues", "Normalize scale scores (sum weights to 1.0)", false,
-        "Divides displayed scores by each scale's total weight (like Pawn's Normalize values) so scores across specs and imported strings share a comparable scale.",
+    createCheck("normalizeValues", L["Normalize scale scores (sum weights to 1.0)"], false,
+        L["Divides displayed scores by each scale's total weight (like Pawn's Normalize values) so scores across specs and imported strings share a comparable scale."],
         invalidateNoArrows)
-    createCheck("ignoreEnchantsAndGems", "Ignore enchants & gems when comparing", false,
-        "Strips enchants and socketed gems from items during evaluation so unenchanted drops compare fairly against your enchanted gear.",
+    createCheck("ignoreEnchantsAndGems", L["Ignore enchants & gems when comparing"], false,
+        L["Strips enchants and socketed gems from items during evaluation so unenchanted drops compare fairly against your enchanted gear."],
         invalidateWithArrows)
 
-    createCheck("autoFollowSpec", "Save & switch scales per spec", true,
-        "Remembers your checked Class & Custom Scales separately for each specialization / dual spec and switches automatically when you change spec.",
+    createCheck("autoFollowSpec", L["Save & switch scales per spec"], true,
+        L["Remembers your checked Class & Custom Scales separately for each specialization / dual spec and switches automatically when you change spec."],
         function(val)
             if val and Engine.SyncToActiveSpec then
                 Engine.SyncToActiveSpec()
@@ -213,18 +213,18 @@ function BlizzardSettings.Initialize()
         L["Applies hand-tuned models for iconic trinkets and proc weapons before generic heuristics."], invalidateWithArrows)
 
     if Compat.IS_FOREVER then
-        createCheck("enforceStatCaps", "Cap Hit & Expertise at Forever caps", true,
-            "Stops valuing extra Hit% or Expertise% once your equipped gear & talents reach cap.", invalidateWithArrows)
-        createSlider("hitCapOverride", "Hit Cap % (0 = Auto)", 0, 0, 16, 0.5,
+        createCheck("enforceStatCaps", L["Cap Hit & Expertise at Forever caps"], true,
+            L["Stops valuing extra Hit% or Expertise% once your equipped gear & talents reach cap."], invalidateWithArrows)
+        createSlider("hitCapOverride", L["Hit Cap % (0 = Auto)"], 0, 0, 16, 0.5,
             function(v) return (v <= 0) and L["Auto"] or string_format("%.1f%%", v) end,
             nil, invalidateWithArrows)
-        createSlider("expertiseCapOverride", "Expertise Cap % (0 = Auto)", 0, 0, 10, 0.5,
+        createSlider("expertiseCapOverride", L["Expertise Cap % (0 = Auto)"], 0, 0, 10, 0.5,
             function(v) return (v <= 0) and L["Auto"] or string_format("%.1f%%", v) end,
             nil, invalidateWithArrows)
     end
 
     -- 4. Buttons & Interface
-    addHeader(layout, "Buttons")
+    addHeader(layout, L["Buttons"])
     createDropdown("charButtonPosition", L["Character Window Button:"], "auto", {
         { "auto",   L["Auto"] },
         { "left",   L["Left"] },

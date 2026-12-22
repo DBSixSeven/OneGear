@@ -164,7 +164,7 @@ local string_sub = string.sub
 local string_match = string.match
 
 OG.ADDON_NAME = ADDON_NAME
-OG.VERSION = "1.1.10"
+OG.VERSION = "1.1.11"
 OG.LOGO_TEXTURE = "Interface\\AddOns\\OneGear\\Textures\\Logo"
 
 local Compat = {}

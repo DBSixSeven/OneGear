@@ -43,7 +43,7 @@ local PAGES = {
     { key = "arrows",     label = L["Arrows & UI"] },
     { key = "import",     label = L["Import / Export"] },
     { key = "overrides",  label = L["Overrides"] },
-    { key = "compare",    label = "Compare" },
+    { key = "compare",    label = L["Compare"] },
 }
 
 -- Native Blizzard widget helpers
@@ -318,8 +318,8 @@ local function buildScalesPage(panel)
 
     local cbAutoSpec = createCheckRow(
         panel,
-        "Save & switch scales per spec",
-        "Remembers your checked Class & Custom Scales separately for each specialization / dual spec and switches automatically when you change spec.",
+        L["Save & switch scales per spec"],
+        L["Remembers your checked Class & Custom Scales separately for each specialization / dual spec and switches automatically when you change spec."],
         function()
             return Engine.GetConfig().autoFollowSpec ~= false
         end,
@@ -348,8 +348,8 @@ local function buildScalesPage(panel)
         { L["Show green arrow on tooltip upgrades"], L["Prepend the green upgrade arrow next to +X.X% upgrade text."], "showTooltipArrow", true },
         { L["Compact header (hide OneGear title)"], L["Omit the 'OneGear vX.Y.Z' title line above tooltip results."], "compactHeader", true },
         { L["Hide unusable items (when Shift held)"], L["Suppress OneGear lines on armor or weapons your class cannot equip."], "hideUnusableItems", false },
-        { "Normalize scale scores (sum weights to 1.0)", "Divides displayed scores by each scale's total weight (like Pawn's Normalize values) so scores across specs and imported strings share a comparable scale.", "normalizeValues", false },
-        { "Ignore enchants & gems when comparing", "Strips enchants and socketed gems from items during evaluation so unenchanted drops compare fairly against your enchanted gear.", "ignoreEnchantsAndGems", false },
+        { L["Normalize scale scores (sum weights to 1.0)"], L["Divides displayed scores by each scale's total weight (like Pawn's Normalize values) so scores across specs and imported strings share a comparable scale."], "normalizeValues", false },
+        { L["Ignore enchants & gems when comparing"], L["Strips enchants and socketed gems from items during evaluation so unenchanted drops compare fairly against your enchanted gear."], "ignoreEnchantsAndGems", false },
     }
     for i, d in ipairs(defs) do
         local key, defVal = d[3], d[4]
@@ -740,8 +740,8 @@ local function buildHeuristicsPage(panel)
     local resetY = -296
     if Compat.IS_FOREVER then
         swCaps = createCheckRow(
-            panel, "Cap Hit & Expertise at Forever caps",
-            "Stops valuing extra Hit% or Expertise% once your equipped gear & talents reach cap.",
+            panel, L["Cap Hit & Expertise at Forever caps"],
+            L["Stops valuing extra Hit% or Expertise% once your equipped gear & talents reach cap."],
             function() return Engine.GetConfig().enforceStatCaps ~= false end,
             function(v)
                 if _G.OneGearDB and _G.OneGearDB.settings then _G.OneGearDB.settings.enforceStatCaps = v end
@@ -752,7 +752,7 @@ local function buildHeuristicsPage(panel)
         swCaps:SetPoint("TOPLEFT", 6, -282)
 
         sHitCap = createNativeSlider(
-            panel, "Hit Cap % (0 = Auto)", 0.0, 16.0, 0.5, 270,
+            panel, L["Hit Cap % (0 = Auto)"], 0.0, 16.0, 0.5, 270,
             function() return Engine.GetConfig().hitCapOverride or 0 end,
             function(v)
                 if _G.OneGearDB and _G.OneGearDB.settings then _G.OneGearDB.settings.hitCapOverride = v end
@@ -763,7 +763,7 @@ local function buildHeuristicsPage(panel)
         sHitCap:SetPoint("TOPLEFT", 6, -314)
 
         sExpCap = createNativeSlider(
-            panel, "Expertise Cap % (0 = Auto)", 0.0, 10.0, 0.5, 270,
+            panel, L["Expertise Cap % (0 = Auto)"], 0.0, 10.0, 0.5, 270,
             function() return Engine.GetConfig().expertiseCapOverride or 0 end,
             function(v)
                 if _G.OneGearDB and _G.OneGearDB.settings then _G.OneGearDB.settings.expertiseCapOverride = v end
@@ -1177,11 +1177,11 @@ local function buildComparePage(panel)
     local linkA, linkB = nil, nil
     local selectedCompareScale = nil
 
-    createSectionHeader(panel, "Side-by-Side Item Comparison", 0)
+    createSectionHeader(panel, L["Side-by-Side Item Comparison"], 0)
 
     local scaleLbl = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     scaleLbl:SetPoint("TOPLEFT", 6, -28)
-    scaleLbl:SetText("Scale:")
+    scaleLbl:SetText(L["Scale:"])
 
     local refreshCompare
 
@@ -1211,12 +1211,12 @@ local function buildComparePage(panel)
     local btnSwap = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
     btnSwap:SetSize(88, 22)
     btnSwap:SetPoint("LEFT", ddScale, "RIGHT", 10, 0)
-    btnSwap:SetText("Swap A <-> B")
+    btnSwap:SetText(L["Swap A <-> B"])
 
     local btnEquipA = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
     btnEquipA:SetSize(128, 22)
     btnEquipA:SetPoint("LEFT", btnSwap, "RIGHT", 8, 0)
-    btnEquipA:SetText("Load Equipped -> A")
+    btnEquipA:SetText(L["Load Equipped -> A"])
 
     local function createSlotCard(titleText, xOff, getLink, setLink)
         local card = CreateFrame("Frame", nil, panel)
@@ -1244,7 +1244,7 @@ local function buildComparePage(panel)
         nameFS:SetPoint("RIGHT", card, "RIGHT", -4, 0)
         nameFS:SetJustifyH("LEFT")
         nameFS:SetWordWrap(false)
-        nameFS:SetText("|cff888888Drop item or enter ID/link|r")
+        nameFS:SetText("|cff888888" .. L["Drop item or enter ID/link"] .. "|r")
 
         local scoreFS = card:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         scoreFS:SetPoint("TOPLEFT", nameFS, "BOTTOMLEFT", 0, -3)
@@ -1258,12 +1258,12 @@ local function buildComparePage(panel)
         local btnSet = CreateFrame("Button", nil, card, "UIPanelButtonTemplate")
         btnSet:SetSize(44, 20)
         btnSet:SetPoint("LEFT", eb, "RIGHT", 4, 0)
-        btnSet:SetText("Set")
+        btnSet:SetText(L["Set"])
 
         local btnClr = CreateFrame("Button", nil, card, "UIPanelButtonTemplate")
         btnClr:SetSize(36, 20)
         btnClr:SetPoint("LEFT", btnSet, "RIGHT", 2, 0)
-        btnClr:SetText("Clr")
+        btnClr:SetText(L["Clr"])
 
         local function acceptCursor()
             if GetCursorInfo then
@@ -1290,7 +1290,7 @@ local function buildComparePage(panel)
                     GameTooltip:SetHyperlink(idNum and ("item:" .. idNum) or cur)
                 else
                     GameTooltip:SetText(titleText, 1, 0.82, 0)
-                    GameTooltip:AddLine("Drag an item here from your bags/character sheet, or paste an Item ID/link below.", 1, 1, 1, true)
+                    GameTooltip:AddLine(L["Drag an item here from your bags/character sheet, or paste an Item ID/link below."], 1, 1, 1, true)
                 end
                 GameTooltip:Show()
             end
@@ -1323,11 +1323,11 @@ local function buildComparePage(panel)
         }
     end
 
-    local cardA = createSlotCard("Item A", 6, function() return linkA end, function(v)
+    local cardA = createSlotCard(L["Item A"], 6, function() return linkA end, function(v)
         linkA = v
         if refreshCompare then refreshCompare() end
     end)
-    local cardB = createSlotCard("Item B", 316, function() return linkB end, function(v)
+    local cardB = createSlotCard(L["Item B"], 316, function() return linkB end, function(v)
         linkB = v
         if refreshCompare then refreshCompare() end
     end)
@@ -1353,20 +1353,20 @@ local function buildComparePage(panel)
     verdictFS:SetPoint("TOPLEFT", 6, -154)
     verdictFS:SetPoint("TOPRIGHT", -6, -154)
     verdictFS:SetJustifyH("CENTER")
-    verdictFS:SetText("|cffaaaaaaAdd two items above to compare stats and scores.|r")
+    verdictFS:SetText("|cffaaaaaa" .. L["Add two items above to compare stats and scores."] .. "|r")
 
     local hdrStat = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     hdrStat:SetPoint("TOPLEFT", 10, -176)
-    hdrStat:SetText("Stat")
+    hdrStat:SetText(L["Stat"])
     local hdrA = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     hdrA:SetPoint("TOPLEFT", 200, -176)
-    hdrA:SetText("Item A")
+    hdrA:SetText(L["Item A"])
     local hdrB = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     hdrB:SetPoint("TOPLEFT", 340, -176)
-    hdrB:SetText("Item B")
+    hdrB:SetText(L["Item B"])
     local hdrDiff = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     hdrDiff:SetPoint("TOPLEFT", 480, -176)
-    hdrDiff:SetText("Diff (B vs A)")
+    hdrDiff:SetText(L["Diff (B vs A)"])
 
     local sf = CreateFrame("ScrollFrame", "OneGearCompareScrollFrame", panel, "UIPanelScrollFrameTemplate")
     sf:SetPoint("TOPLEFT", 6, -194)
@@ -1402,7 +1402,7 @@ local function buildComparePage(panel)
             card.scoreFS:SetText(string_format("Score: |cffffffff%.1f|r  |cff888888(Base %.1f / Eff %+.1f)|r",
                 res.totalScore, res.baseScore, res.effScore))
         else
-            card.nameFS:SetText("|cffffaa33Loading item...|r")
+            card.nameFS:SetText("|cffffaa33" .. L["Loading item..."] .. "|r")
             card.scoreFS:SetText("")
         end
     end
