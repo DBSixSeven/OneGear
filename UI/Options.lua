@@ -43,6 +43,7 @@ local PAGES = {
     { key = "arrows",     label = L["Arrows & UI"] },
     { key = "import",     label = L["Import / Export"] },
     { key = "overrides",  label = L["Overrides"] },
+    { key = "compare",    label = "Compare" },
 }
 
 -- Native Blizzard widget helpers
@@ -347,6 +348,8 @@ local function buildScalesPage(panel)
         { L["Show green arrow on tooltip upgrades"], L["Prepend the green upgrade arrow next to +X.X% upgrade text."], "showTooltipArrow", true },
         { L["Compact header (hide OneGear title)"], L["Omit the 'OneGear vX.Y.Z' title line above tooltip results."], "compactHeader", true },
         { L["Hide unusable items (when Shift held)"], L["Suppress OneGear lines on armor or weapons your class cannot equip."], "hideUnusableItems", false },
+        { "Normalize scale scores (sum weights to 1.0)", "Divides displayed scores by each scale's total weight (like Pawn's Normalize values) so scores across specs and imported strings share a comparable scale.", "normalizeValues", false },
+        { "Ignore enchants & gems when comparing", "Strips enchants and socketed gems from items during evaluation so unenchanted drops compare fairly against your enchanted gear.", "ignoreEnchantsAndGems", false },
     }
     for i, d in ipairs(defs) do
         local key, defVal = d[3], d[4]
@@ -361,7 +364,7 @@ local function buildScalesPage(panel)
                 if _G.OneGearDB and _G.OneGearDB.settings then
                     _G.OneGearDB.settings[key] = val
                 end
-                Engine.InvalidateCache(true)
+                Engine.InvalidateCache(key ~= "ignoreEnchantsAndGems")
             end,
             540
         )
@@ -1154,6 +1157,385 @@ local function buildOverridesPage(panel)
     return refreshList
 end
 
+-- Page 7: Two-Item Side-by-Side Compare
+local STAT_DISPLAY_NAMES = {
+    Strength = "Strength", Agility = "Agility", Stamina = "Stamina",
+    Intellect = "Intellect", Spirit = "Spirit", Ap = "Attack Power",
+    Rap = "Ranged AP", FeralAp = "Feral AP", MeleeDps = "Melee DPS",
+    RangedDps = "Ranged DPS", CritRating = "Crit", HitRating = "Hit",
+    HasteRating = "Haste", ExpertiseRating = "Expertise",
+    ArmorPenetration = "Armor Pen", MasteryRating = "Mastery",
+    Versatility = "Versatility", Leech = "Leech", Avoidance = "Avoidance",
+    Speed = "Speed", Socket = "Socket", SpellDamage = "Spell Dmg",
+    Healing = "Healing", SpellPenetration = "Spell Pen", Mp5 = "MP5",
+    Hp5 = "HP5", Mana = "Mana", Health = "Health", Armor = "Armor",
+    DefenseRating = "Defense", DodgeRating = "Dodge", ParryRating = "Parry",
+    BlockRating = "Block", BlockValue = "Block Value", AllResist = "All Resist",
+}
+
+local function buildComparePage(panel)
+    local linkA, linkB = nil, nil
+    local selectedCompareScale = nil
+
+    createSectionHeader(panel, "Side-by-Side Item Comparison", 0)
+
+    local scaleLbl = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    scaleLbl:SetPoint("TOPLEFT", 6, -28)
+    scaleLbl:SetText("Scale:")
+
+    local refreshCompare
+
+    local ddScale = createNativeDropdown(
+        panel,
+        195,
+        function()
+            local out = {}
+            local classFile = select(1, Compat.GetPlayerClass())
+            for _, s in ipairs(Engine.GetAvailableScales(classFile)) do
+                table_insert(out, { id = s.scaleKey, label = s.label })
+            end
+            return out
+        end,
+        function()
+            if selectedCompareScale then return selectedCompareScale end
+            local vis = Engine.GetVisibleScales()
+            return vis[1] and vis[1].scaleKey or nil
+        end,
+        function(val)
+            selectedCompareScale = val
+            if refreshCompare then refreshCompare() end
+        end
+    )
+    ddScale:SetPoint("LEFT", scaleLbl, "RIGHT", 8, 0)
+
+    local btnSwap = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    btnSwap:SetSize(88, 22)
+    btnSwap:SetPoint("LEFT", ddScale, "RIGHT", 10, 0)
+    btnSwap:SetText("Swap A <-> B")
+
+    local btnEquipA = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    btnEquipA:SetSize(128, 22)
+    btnEquipA:SetPoint("LEFT", btnSwap, "RIGHT", 8, 0)
+    btnEquipA:SetText("Load Equipped -> A")
+
+    local function createSlotCard(titleText, xOff, getLink, setLink)
+        local card = CreateFrame("Frame", nil, panel)
+        card:SetSize(292, 92)
+        card:SetPoint("TOPLEFT", xOff, -56)
+
+        local hdr = card:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        hdr:SetPoint("TOPLEFT", 0, 0)
+        hdr:SetText(titleText)
+
+        local iconBtn = CreateFrame("Button", nil, card)
+        iconBtn:SetSize(36, 36)
+        iconBtn:SetPoint("TOPLEFT", 0, -16)
+
+        local bg = iconBtn:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints()
+        bg:SetTexture("Interface\\Buttons\\UI-EmptySlot")
+
+        local tex = iconBtn:CreateTexture(nil, "ARTWORK")
+        tex:SetAllPoints()
+        tex:Hide()
+
+        local nameFS = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        nameFS:SetPoint("TOPLEFT", iconBtn, "TOPRIGHT", 8, -2)
+        nameFS:SetPoint("RIGHT", card, "RIGHT", -4, 0)
+        nameFS:SetJustifyH("LEFT")
+        nameFS:SetWordWrap(false)
+        nameFS:SetText("|cff888888Drop item or enter ID/link|r")
+
+        local scoreFS = card:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        scoreFS:SetPoint("TOPLEFT", nameFS, "BOTTOMLEFT", 0, -3)
+        scoreFS:SetPoint("RIGHT", card, "RIGHT", -4, 0)
+        scoreFS:SetJustifyH("LEFT")
+        scoreFS:SetText("")
+
+        local eb = createInputBox(card, 200, 20, false)
+        eb:SetPoint("TOPLEFT", iconBtn, "BOTTOMLEFT", 2, -8)
+
+        local btnSet = CreateFrame("Button", nil, card, "UIPanelButtonTemplate")
+        btnSet:SetSize(44, 20)
+        btnSet:SetPoint("LEFT", eb, "RIGHT", 4, 0)
+        btnSet:SetText("Set")
+
+        local btnClr = CreateFrame("Button", nil, card, "UIPanelButtonTemplate")
+        btnClr:SetSize(36, 20)
+        btnClr:SetPoint("LEFT", btnSet, "RIGHT", 2, 0)
+        btnClr:SetText("Clr")
+
+        local function acceptCursor()
+            if GetCursorInfo then
+                local kind, itemID, itemLink = GetCursorInfo()
+                if kind == "item" and (itemLink or itemID) then
+                    if ClearCursor then ClearCursor() end
+                    setLink(itemLink or ("item:" .. itemID))
+                    return true
+                end
+            end
+            return false
+        end
+
+        iconBtn:SetScript("OnReceiveDrag", acceptCursor)
+        iconBtn:SetScript("OnClick", function()
+            acceptCursor()
+        end)
+        iconBtn:SetScript("OnEnter", function(self)
+            local cur = getLink()
+            if GameTooltip then
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                if cur and cur ~= "" then
+                    local idNum = tonumber(cur)
+                    GameTooltip:SetHyperlink(idNum and ("item:" .. idNum) or cur)
+                else
+                    GameTooltip:SetText(titleText, 1, 0.82, 0)
+                    GameTooltip:AddLine("Drag an item here from your bags/character sheet, or paste an Item ID/link below.", 1, 1, 1, true)
+                end
+                GameTooltip:Show()
+            end
+        end)
+        iconBtn:SetScript("OnLeave", function()
+            if GameTooltip then GameTooltip:Hide() end
+        end)
+
+        local function applyInput()
+            local txt = (eb:GetText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+            eb:ClearFocus()
+            if txt == "" then
+                setLink(nil)
+            else
+                setLink(txt)
+            end
+        end
+        eb:SetScript("OnEnterPressed", applyInput)
+        btnSet:SetScript("OnClick", applyInput)
+        btnClr:SetScript("OnClick", function()
+            eb:SetText("")
+            setLink(nil)
+        end)
+
+        return {
+            eb = eb,
+            tex = tex,
+            nameFS = nameFS,
+            scoreFS = scoreFS,
+        }
+    end
+
+    local cardA = createSlotCard("Item A", 6, function() return linkA end, function(v)
+        linkA = v
+        if refreshCompare then refreshCompare() end
+    end)
+    local cardB = createSlotCard("Item B", 316, function() return linkB end, function(v)
+        linkB = v
+        if refreshCompare then refreshCompare() end
+    end)
+
+    if _G.hooksecurefunc and _G.ChatEdit_InsertLink then
+        _G.hooksecurefunc("ChatEdit_InsertLink", function(text)
+            if not text then return end
+            if cardA.eb:HasFocus() then
+                cardA.eb:SetText(text)
+                cardA.eb:ClearFocus()
+                linkA = text
+                if refreshCompare then refreshCompare() end
+            elseif cardB.eb:HasFocus() then
+                cardB.eb:SetText(text)
+                cardB.eb:ClearFocus()
+                linkB = text
+                if refreshCompare then refreshCompare() end
+            end
+        end)
+    end
+
+    local verdictFS = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    verdictFS:SetPoint("TOPLEFT", 6, -154)
+    verdictFS:SetPoint("TOPRIGHT", -6, -154)
+    verdictFS:SetJustifyH("CENTER")
+    verdictFS:SetText("|cffaaaaaaAdd two items above to compare stats and scores.|r")
+
+    local hdrStat = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    hdrStat:SetPoint("TOPLEFT", 10, -176)
+    hdrStat:SetText("Stat")
+    local hdrA = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    hdrA:SetPoint("TOPLEFT", 200, -176)
+    hdrA:SetText("Item A")
+    local hdrB = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    hdrB:SetPoint("TOPLEFT", 340, -176)
+    hdrB:SetText("Item B")
+    local hdrDiff = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    hdrDiff:SetPoint("TOPLEFT", 480, -176)
+    hdrDiff:SetText("Diff (B vs A)")
+
+    local sf = CreateFrame("ScrollFrame", "OneGearCompareScrollFrame", panel, "UIPanelScrollFrameTemplate")
+    sf:SetPoint("TOPLEFT", 6, -194)
+    sf:SetPoint("BOTTOMRIGHT", -28, 4)
+
+    local content = CreateFrame("Frame", nil, sf)
+    content:SetSize(570, 10)
+    sf:SetScrollChild(content)
+
+    local rowPool = {}
+
+    local function updateSlotVisual(card, link, res)
+        if not link or link == "" then
+            card.tex:Hide()
+            card.nameFS:SetText("|cff888888Drop item or enter ID/link|r")
+            card.scoreFS:SetText("")
+            return
+        end
+        local itemID = Compat.GetItemIDFromLink(link)
+        local icon = itemID and C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(itemID)
+            or (GetItemIcon and itemID and GetItemIcon(itemID))
+        if icon then
+            card.tex:SetTexture(icon)
+            card.tex:Show()
+        else
+            card.tex:Hide()
+        end
+        if res and res.parsed then
+            local p = res.parsed
+            local qc = (_G.ITEM_QUALITY_COLORS and p.quality and _G.ITEM_QUALITY_COLORS[p.quality])
+            local hex = qc and qc.hex or "|cffffffff"
+            card.nameFS:SetText(string_format("%s%s|r |cffaaaaaa(iLvl %d)|r", hex, p.name or link, p.itemLevel or 0))
+            card.scoreFS:SetText(string_format("Score: |cffffffff%.1f|r  |cff888888(Base %.1f / Eff %+.1f)|r",
+                res.totalScore, res.baseScore, res.effScore))
+        else
+            card.nameFS:SetText("|cffffaa33Loading item...|r")
+            card.scoreFS:SetText("")
+        end
+    end
+
+    refreshCompare = function()
+        if ddScale and ddScale.Refresh then ddScale:Refresh() end
+        for _, r in ipairs(rowPool) do r:Hide() end
+
+        local scaleKey = selectedCompareScale
+        if not scaleKey then
+            local vis = Engine.GetVisibleScales()
+            scaleKey = vis[1] and vis[1].scaleKey or nil
+        end
+
+        local cmp = Engine.EvaluatePair(linkA, linkB, scaleKey)
+        updateSlotVisual(cardA, linkA, cmp and cmp.a)
+        updateSlotVisual(cardB, linkB, cmp and cmp.b)
+
+        if cmp and cmp.pending and C_Timer and C_Timer.After then
+            C_Timer.After(0.5, function()
+                if panel:IsShown() then refreshCompare() end
+            end)
+        end
+
+        if not (cmp and cmp.a and cmp.b) then
+            verdictFS:SetText("|cffaaaaaaAdd two items above to compare stats and scores.|r")
+            content:SetHeight(10)
+            return
+        end
+
+        if cmp.winner == "B" then
+            verdictFS:SetText(string_format("|cff33ff66Item B is +%0.1f%% better|r (%+.1f score) for |cff%s%s|r",
+                cmp.deltaPct, cmp.b.totalScore - cmp.a.totalScore, cmp.scale.colorHex, cmp.scale.label))
+        elseif cmp.winner == "A" then
+            verdictFS:SetText(string_format("|cff33ff66Item A is +%0.1f%% better|r (%+.1f score) for |cff%s%s|r",
+                cmp.deltaPct, cmp.a.totalScore - cmp.b.totalScore, cmp.scale.colorHex, cmp.scale.label))
+        else
+            verdictFS:SetText(string_format("|cffffff66Evenly matched|r (%.1f vs %.1f) for |cff%s%s|r",
+                cmp.a.totalScore, cmp.b.totalScore, cmp.scale.colorHex, cmp.scale.label))
+        end
+
+        local y = 0
+        local rowIdx = 0
+        local function addLineRow(c1, c2, c3, c4)
+            rowIdx = rowIdx + 1
+            local r = rowPool[rowIdx]
+            if not r then
+                r = CreateFrame("Frame", nil, content)
+                r:SetSize(560, 18)
+                r.c1 = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                r.c1:SetPoint("LEFT", 4, 0); r.c1:SetWidth(185); r.c1:SetJustifyH("LEFT")
+                r.c2 = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                r.c2:SetPoint("LEFT", 194, 0); r.c2:SetWidth(130); r.c2:SetJustifyH("LEFT")
+                r.c3 = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                r.c3:SetPoint("LEFT", 334, 0); r.c3:SetWidth(130); r.c3:SetJustifyH("LEFT")
+                r.c4 = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                r.c4:SetPoint("LEFT", 474, 0); r.c4:SetWidth(90); r.c4:SetJustifyH("LEFT")
+                rowPool[rowIdx] = r
+            end
+            r:ClearAllPoints()
+            r:SetPoint("TOPLEFT", 0, -y)
+            r.c1:SetText(c1 or "")
+            r.c2:SetText(c2 or "")
+            r.c3:SetText(c3 or "")
+            r.c4:SetText(c4 or "")
+            r:Show()
+            y = y + 18
+        end
+
+        for _, st in ipairs(cmp.stats) do
+            local label = STAT_DISPLAY_NAMES[st.key] or st.key
+            local diff = st.valB - st.valA
+            local diffStr
+            if diff > 0.001 then
+                diffStr = string_format("|cff33ff66+%.1f|r", diff):gsub("%.0|", "|")
+            elseif diff < -0.001 then
+                diffStr = string_format("|cffff5555%.1f|r", diff):gsub("%.0|", "|")
+            else
+                diffStr = "|cff8888880|r"
+            end
+            local sA = string_format("%.1f", st.valA):gsub("%.0$", "")
+            local sB = string_format("%.1f", st.valB):gsub("%.0$", "")
+            addLineRow(label, sA, sB, diffStr)
+        end
+
+        if (#cmp.a.breakdown > 0) or (#cmp.b.breakdown > 0) then
+            y = y + 6
+            for _, line in ipairs(cmp.a.breakdown) do
+                addLineRow("|cff66ccff[Effect A]|r", line, "", "")
+            end
+            for _, line in ipairs(cmp.b.breakdown) do
+                addLineRow("|cff66ccff[Effect B]|r", "", line, "")
+            end
+        end
+
+        content:SetHeight(math.max(20, y + 6))
+    end
+
+    btnSwap:SetScript("OnClick", function()
+        linkA, linkB = linkB, linkA
+        cardA.eb:SetText(linkA or "")
+        cardB.eb:SetText(linkB or "")
+        refreshCompare()
+    end)
+
+    btnEquipA:SetScript("OnClick", function()
+        local ref = linkB or linkA
+        if not ref then
+            printMsg("Put an item in Item B first to load your equipped item for that slot.")
+            return
+        end
+        local classFile = select(1, Compat.GetPlayerClass())
+        local idNum = tonumber(ref)
+        local norm = idNum and ("item:" .. idNum) or ref
+        local _, _, _, equipLoc, _, _, subClassID = Compat.GetItemInfoInstant(norm)
+        local slots = equipLoc and Compat.GetCompareSlots(equipLoc, classFile, nil, subClassID)
+        if slots and slots[1] and GetInventoryItemLink then
+            local eqLink = GetInventoryItemLink("player", slots[1])
+            if eqLink then
+                linkA = eqLink
+                cardA.eb:SetText(eqLink)
+                refreshCompare()
+            else
+                printMsg("Your equipped slot is currently empty.")
+            end
+        else
+            printMsg("Could not determine an equipped slot for that item.")
+        end
+    end)
+
+    return refreshCompare
+end
+
 local function updateCharBadge()
     if not charBadgeFS then return end
     local classFile, classLocal = Compat.GetPlayerClass()
@@ -1249,6 +1631,7 @@ local function ensureWindow()
         buildArrowsAndUIPage,
         buildImportExportPage,
         buildOverridesPage,
+        buildComparePage,
     }
 
     for i = 1, #PAGES do
@@ -1571,6 +1954,8 @@ function UI.RegisterSlashCommands()
             UI.OpenTab(5)
         elseif cmd == "overrides" then
             UI.OpenTab(6)
+        elseif cmd == "compare" then
+            UI.OpenTab(7)
         elseif cmd == "settings" then
             if OG.BlizzardSettings and OG.BlizzardSettings.Open then
                 OG.BlizzardSettings.Open()
@@ -1671,6 +2056,7 @@ function UI.RegisterSlashCommands()
             print("  /og - Open OneGear window")
             print("  /og weights - Open custom stat weight builder")
             print("  /og import - Open Pawn / OneGear import tab")
+            print("  /og compare - Open 2-item side-by-side comparison tab")
             print("  /og settings - Open Blizzard AddOn Settings panel")
             print("  /og scale <key> - Toggle a scale for your class")
             print("  /og detail - Toggle detailed effect math")

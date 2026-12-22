@@ -109,6 +109,8 @@ Engine.DEFAULT_SETTINGS = {
     showTooltipArrow = true,
     compactHeader = true,
     hideUnusableItems = false,
+    normalizeValues = false,
+    ignoreEnchantsAndGems = false,
     -- Upgrade arrows
     showBagArrows = true,
     showQuestArrows = true,
@@ -607,14 +609,25 @@ local function getParsedCached(itemLink, tooltipData, classFile, tooltipFrame)
     return p
 end
 
-local function getEquippedSnapshot(classFile)
+local function getScaleNormFactor(scale)
+    if not (scale and scale.weights) then return 1 end
+    local sum = 0
+    for _, w in pairs(scale.weights) do
+        if type(w) == "number" and w > 0 then
+            sum = sum + w
+        end
+    end
+    return (sum > 0.01) and sum or 1
+end
+
+local function getEquippedSnapshot(classFile, ignoreEnchants)
     local getInvLink = GetInventoryItemLink
     for slot = 1, 18 do
         local link = getInvLink and getInvLink("player", slot) or nil
         snapLinks[slot] = link
         snapParts[slot] = link or "-"
     end
-    local hash = table_concat(snapParts, "|", 1, 18)
+    local hash = (ignoreEnchants and "1|" or "0|") .. table_concat(snapParts, "|", 1, 18)
     if equippedCache.hash == hash then
         return equippedCache
     end
@@ -624,15 +637,34 @@ local function getEquippedSnapshot(classFile)
     evalCacheCount = 0
 
     local bySlot = equippedCache.bySlot
+    local rawLinks = equippedCache.rawLinks or {}
+    equippedCache.rawLinks = rawLinks
     local setMap = equippedCache.setMap
     wipe(bySlot)
+    wipe(rawLinks)
     wipe(setMap)
 
     for slot = 1, 18 do
         local link = snapLinks[slot]
         if link then
-            local tipData = Compat.GetInventoryTooltipData("player", slot)
-            local p = getParsedCached(link, tipData, classFile, nil)
+            rawLinks[slot] = link
+            local p = nil
+            if ignoreEnchants then
+                local stripped = Compat.StripItemEnchantsAndGems(link)
+                if stripped ~= link then
+                    local cleanTip = Compat.GetHyperlinkTooltipData(stripped)
+                    if cleanTip then
+                        local cand = getParsedCached(stripped, cleanTip, classFile, nil)
+                        if isPopulatedParse(cand) then
+                            p = cand
+                        end
+                    end
+                end
+            end
+            if not p then
+                local tipData = Compat.GetInventoryTooltipData("player", slot)
+                p = getParsedCached(link, tipData, classFile, nil)
+            end
             bySlot[slot] = p
             if p then
                 local sk = p.setName or p.setID
@@ -666,7 +698,8 @@ local function computeComparison(parsed, scale, config, userOverrides, eqSnap, i
 
     for _, s in ipairs(slots) do
         local eq = eqSnap.bySlot[s]
-        if eq and eq.itemLink == parsed.itemLink then
+        local rawEqLink = eqSnap.rawLinks and eqSnap.rawLinks[s]
+        if (eq and eq.itemLink == parsed.itemLink) or (rawEqLink and rawEqLink == parsed.itemLink) then
             return nil, {}, true, nil
         end
     end
@@ -937,13 +970,29 @@ function Engine.EvaluateItem(itemLink, tooltipData, isEquippedInspect, tooltipFr
             table_insert(breakdown, line)
         end
 
+        local baseOut = baseScore
+        local effOut = effRes.totalScore
+        local setOut = setRes.netScore
+        local totalOut = totalScore
+        local compareOut = compareScore
+        if config and config.normalizeValues then
+            local nf = getScaleNormFactor(scale)
+            baseOut = baseOut / nf
+            effOut = effOut / nf
+            setOut = setOut / nf
+            totalOut = totalOut / nf
+            if compareOut ~= nil then
+                compareOut = compareOut / nf
+            end
+        end
+
         return {
             scale           = scale,
-            baseScore       = baseScore,
-            effectScore     = effRes.totalScore,
-            setDelta        = setRes.netScore,
-            totalScore      = totalScore,
-            compareScore    = compareScore,
+            baseScore       = baseOut,
+            effectScore     = effOut,
+            setDelta        = setOut,
+            totalScore      = totalOut,
+            compareScore    = compareOut,
             deltaPct        = deltaPct,
             isUpgrade       = isUpgrade,
             isEquipped      = isEquipped,
@@ -957,8 +1006,8 @@ function Engine.EvaluateItem(itemLink, tooltipData, isEquippedInspect, tooltipFr
     end
 
     if tokenInfo then
-        local eqSnap = getEquippedSnapshot(classFile)
         local config = Engine.GetConfig()
+        local eqSnap = getEquippedSnapshot(classFile, config.ignoreEnchantsAndGems == true)
         local db = _G.OneGearDB
         local userOverrides = db and db.userOverrides or nil
         local visibleScales = Engine.GetVisibleScales()
@@ -1057,7 +1106,22 @@ function Engine.EvaluateItem(itemLink, tooltipData, isEquippedInspect, tooltipFr
         return bundle
     end
 
-    local parsed = getParsedCached(itemLink, tooltipData, classFile, tooltipFrame)
+    local config = Engine.GetConfig()
+    local ignoreEnchants = config.ignoreEnchantsAndGems == true
+    local evalLink = ignoreEnchants and Compat.StripItemEnchantsAndGems(itemLink) or itemLink
+    local parsed = nil
+    if ignoreEnchants and evalLink ~= itemLink then
+        local cleanTip = Compat.GetHyperlinkTooltipData(evalLink)
+        if cleanTip then
+            local cand = getParsedCached(evalLink, cleanTip, classFile, nil)
+            if isPopulatedParse(cand) then
+                parsed = cand
+            end
+        end
+    end
+    if not parsed then
+        parsed = getParsedCached(itemLink, tooltipData, classFile, tooltipFrame)
+    end
     if not parsed or (parsed.classID ~= 2 and parsed.classID ~= 4) then
         return nil
     end
@@ -1073,14 +1137,13 @@ function Engine.EvaluateItem(itemLink, tooltipData, isEquippedInspect, tooltipFr
         return nil
     end
 
-    local eqSnap = getEquippedSnapshot(classFile)
+    local eqSnap = getEquippedSnapshot(classFile, ignoreEnchants)
     local cacheKey = itemLink .. (isEquippedInspect and "|1|" or "|0|") .. (usable and "1" or "0")
     local cachedEval = evalCache[cacheKey]
     if cachedEval then
         return cachedEval
     end
 
-    local config = Engine.GetConfig()
     local db = _G.OneGearDB
     local userOverrides = db and db.userOverrides or nil
     local visibleScales = Engine.GetVisibleScales()
@@ -1429,4 +1492,115 @@ function Engine.ExportString(scaleKey, format)
     end
 
     return string_format('( %s: v1: "%s": %s )', format, scale.label, table_concat(parts, ", "))
+end
+
+---Evaluates two arbitrary items side-by-side under a chosen scale.
+---@param linkA? string
+---@param linkB? string
+---@param scaleKey? string
+---@return table?
+function Engine.EvaluatePair(linkA, linkB, scaleKey)
+    local classFile = select(1, Compat.GetPlayerClass())
+    local scale = (scaleKey and Engine.FindScale(scaleKey, classFile)) or Engine.GetVisibleScales()[1]
+    if not scale then return nil end
+
+    local config = Engine.GetConfig()
+    local ignoreEnchants = config.ignoreEnchantsAndGems == true
+    local nf = config.normalizeValues and getScaleNormFactor(scale) or 1
+    local db = _G.OneGearDB
+    local userOverrides = db and db.userOverrides or nil
+
+    local function evalSingle(rawLink)
+        if not rawLink or rawLink == "" then return nil, false end
+        local idNum = tonumber(rawLink)
+        local normLink = idNum and ("item:" .. idNum) or rawLink
+        local evalLink = ignoreEnchants and Compat.StripItemEnchantsAndGems(normLink) or normLink
+        local parsed = nil
+        if ignoreEnchants and evalLink ~= normLink then
+            local cleanTip = Compat.GetHyperlinkTooltipData(evalLink)
+            if cleanTip then
+                local cand = getParsedCached(evalLink, cleanTip, classFile, nil)
+                if isPopulatedParse(cand) then parsed = cand end
+            end
+        end
+        if not parsed then
+            parsed = getParsedCached(normLink, nil, classFile, nil)
+        end
+        if not parsed or not isPopulatedParse(parsed) then
+            local reqID = Compat.GetItemIDFromLink(normLink)
+            if reqID and C_Item and C_Item.RequestLoadItemDataByID then
+                pcall(C_Item.RequestLoadItemDataByID, reqID)
+            end
+            return nil, true
+        end
+        local baseRaw = Heuristics.ScoreStats(parsed.baseStats, scale.weights)
+        local effRes = Heuristics.EvaluateEffects(parsed, scale, config, userOverrides)
+        local totalRaw = baseRaw + effRes.totalScore
+        return {
+            link = normLink,
+            parsed = parsed,
+            baseRaw = baseRaw,
+            effRaw = effRes.totalScore,
+            totalRaw = totalRaw,
+            baseScore = baseRaw / nf,
+            effScore = effRes.totalScore / nf,
+            totalScore = totalRaw / nf,
+            breakdown = effRes.breakdown or {},
+        }, false
+    end
+
+    local a, pendA = evalSingle(linkA)
+    local b, pendB = evalSingle(linkB)
+
+    local statSet = {}
+    local statRows = {}
+    if a and a.parsed and a.parsed.baseStats then
+        for k in pairs(a.parsed.baseStats) do statSet[k] = true end
+    end
+    if b and b.parsed and b.parsed.baseStats then
+        for k in pairs(b.parsed.baseStats) do statSet[k] = true end
+    end
+    for k in pairs(statSet) do
+        local vA = (a and a.parsed.baseStats[k]) or 0
+        local vB = (b and b.parsed.baseStats[k]) or 0
+        local w = (scale.weights and scale.weights[k]) or 0
+        table_insert(statRows, {
+            key = k,
+            valA = vA,
+            valB = vB,
+            epA = (vA * w) / nf,
+            epB = (vB * w) / nf,
+            weight = w,
+        })
+    end
+    table_sort(statRows, function(x, y)
+        local mx = math_max(x.epA, x.epB)
+        local my = math_max(y.epA, y.epB)
+        if mx ~= my then return mx > my end
+        return x.key < y.key
+    end)
+
+    local deltaPct = 0
+    local winner = nil
+    if a and b then
+        if a.totalRaw > b.totalRaw + 0.05 then
+            winner = "A"
+            deltaPct = (b.totalRaw > 0.01) and (((a.totalRaw - b.totalRaw) / b.totalRaw) * 100) or 100
+        elseif b.totalRaw > a.totalRaw + 0.05 then
+            winner = "B"
+            deltaPct = (a.totalRaw > 0.01) and (((b.totalRaw - a.totalRaw) / a.totalRaw) * 100) or 100
+        else
+            winner = "TIE"
+        end
+    end
+
+    return {
+        scale = scale,
+        a = a,
+        b = b,
+        pending = pendA or pendB,
+        stats = statRows,
+        winner = winner,
+        deltaPct = deltaPct,
+    }
 end

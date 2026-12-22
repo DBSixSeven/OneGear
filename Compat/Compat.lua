@@ -27,6 +27,8 @@
 ---@field showMinimapButton? boolean
 ---@field minimapAngle? number
 ---@field autoFollowSpec? boolean
+---@field normalizeValues? boolean
+---@field ignoreEnchantsAndGems? boolean
 
 ---@class OneGearScale
 ---@field scaleKey string
@@ -162,7 +164,7 @@ local string_sub = string.sub
 local string_match = string.match
 
 OG.ADDON_NAME = ADDON_NAME
-OG.VERSION = "1.1.9"
+OG.VERSION = "1.1.10"
 OG.LOGO_TEXTURE = "Interface\\AddOns\\OneGear\\Textures\\Logo"
 
 local Compat = {}
@@ -279,6 +281,22 @@ function Compat.GetItemIDFromLink(itemLink)
     if id then return tonumber(id) end
     local instantID = Compat.GetItemInfoInstant(itemLink)
     return instantID
+end
+
+---Returns a copy of `itemLink` with enchantID and gemID1..4 zeroed out.
+---@param itemLink string
+---@return string
+function Compat.StripItemEnchantsAndGems(itemLink)
+    if type(itemLink) ~= "string" or itemLink == "" then return itemLink end
+    local prefix, id, _, _, _, _, _, rest = string_match(itemLink, "^(.*|Hitem:)(%d+):([^:]*):([^:]*):([^:]*):([^:]*):([^:]*):(.*)$")
+    if prefix and id and rest then
+        return prefix .. id .. ":0:0:0:0:0:" .. rest
+    end
+    local p2, id2, _, _, _, _, _, rest2 = string_match(itemLink, "^(item:)(%d+):([^:]*):([^:]*):([^:]*):([^:]*):([^:]*):(.*)$")
+    if p2 and id2 and rest2 then
+        return p2 .. id2 .. ":0:0:0:0:0:" .. rest2
+    end
+    return itemLink
 end
 
 -- Tooltip API wrappers

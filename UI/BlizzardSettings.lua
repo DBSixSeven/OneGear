@@ -180,6 +180,12 @@ function BlizzardSettings.Initialize()
         L["Omit the 'OneGear vX.Y.Z' title line above tooltip results."], invalidateNoArrows)
     createCheck("hideUnusableItems", L["Hide unusable items (when Shift held)"], false,
         L["Suppress OneGear lines on armor or weapons your class cannot equip."], invalidateNoArrows)
+    createCheck("normalizeValues", "Normalize scale scores (sum weights to 1.0)", false,
+        "Divides displayed scores by each scale's total weight (like Pawn's Normalize values) so scores across specs and imported strings share a comparable scale.",
+        invalidateNoArrows)
+    createCheck("ignoreEnchantsAndGems", "Ignore enchants & gems when comparing", false,
+        "Strips enchants and socketed gems from items during evaluation so unenchanted drops compare fairly against your enchanted gear.",
+        invalidateWithArrows)
 
     createCheck("autoFollowSpec", "Save & switch scales per spec", true,
         "Remembers your checked Class & Custom Scales separately for each specialization / dual spec and switches automatically when you change spec.",

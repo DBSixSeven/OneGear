@@ -1,5 +1,10 @@
 # OneGear Changelog
 
+## 1.1.10
+- **Side-by-Side Item Compare Tab (`/og compare`):** Drag and drop any two items, Shift-click links, or enter Item IDs to compare stats, proc/effect math, total scores, and `%` difference under any scale (with **Swap A ↔ B** and **Load Equipped -> A** shortcuts).
+- **Normalized Scale Scores:** Added an optional **"Normalize scale scores (sum weights to 1.0)"** setting under `/og` and **Settings → AddOns → OneGear** so scores across different specs and imported Pawn/Raidbots strings share a comparable scale.
+- **Ignore Enchants & Gems Option:** Added **"Ignore enchants & gems when comparing"** so unenchanted drops compare fairly against your enchanted/gemmed equipped gear.
+
 ## 1.1.9
 - **Tier 1 Raid Token Evaluation (WoW Forever):** Added spec-aware scoring, redeemed item names, and green upgrade arrows for **Harbinger**, **Sentinel**, and **Warden** Corrupted Tier 1 tokens across all 9 Forever classes.
 - **Expanded Dungeon & Raid Effect Recognition:** Added support for 60+ additional Forever item effects — including Expertise (`Reduces chance to be Dodged or Parried by X%`), weapon skill (`Increased Swords/Daggers/Maces/Bows/... +N`), capitalized tank stats (`Block Value`, `Block`, `Dodge`, `Parry`), creature-specific spell damage, lifesteal (*Spire of Hakkar*), and utility/CC procs — eliminating `Unparsed effect` warnings across Forever dungeons and raids.
