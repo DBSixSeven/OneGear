@@ -111,6 +111,7 @@ Engine.DEFAULT_SETTINGS = {
     hideUnusableItems = false,
     normalizeValues = false,
     ignoreEnchantsAndGems = false,
+    showEnchantRecs = true,
     -- Upgrade arrows
     showBagArrows = true,
     showQuestArrows = true,
@@ -620,6 +621,65 @@ local function getScaleNormFactor(scale)
     return (sum > 0.01) and sum or 1
 end
 
+local ENCHANT_SLOT_MAP = {
+    INVTYPE_HEAD           = { HEAD = true },
+    INVTYPE_NECK           = { NECK = true },
+    INVTYPE_SHOULDER       = { SHOULDER = true },
+    INVTYPE_CLOAK          = { CLOAK = true },
+    INVTYPE_CHEST          = { CHEST = true },
+    INVTYPE_ROBE           = { CHEST = true },
+    INVTYPE_WRIST          = { WRIST = true },
+    INVTYPE_HAND           = { HAND = true },
+    INVTYPE_LEGS           = { LEGS = true },
+    INVTYPE_FEET           = { FEET = true },
+    INVTYPE_FINGER         = { FINGER = true },
+    INVTYPE_SHIELD         = { SHIELD = true },
+    INVTYPE_HOLDABLE       = { OFFHAND = true },
+    INVTYPE_WEAPON         = { WEAPON = true },
+    INVTYPE_WEAPONMAINHAND = { WEAPON = true },
+    INVTYPE_WEAPONOFFHAND  = { WEAPON = true },
+    INVTYPE_2HWEAPON       = { WEAPON = true, WEAPON2H = true },
+    INVTYPE_RANGED         = { RANGED = true },
+    INVTYPE_RANGEDRIGHT    = { RANGED = true },
+}
+
+---Returns the highest-scoring enchant for `parsedItem` under `scale`.
+---@param parsedItem OneGearParsedItem
+---@param scale OneGearScale
+---@param config? OneGearConfig
+---@return table?
+function Engine.GetBestEnchant(parsedItem, scale, config)
+    local catalog = OG.Data and OG.Data.Enchants
+    if not catalog or not parsedItem or not scale or not scale.weights then return nil end
+    if config and config.showEnchantRecs == false then return nil end
+    local allowedSlots = parsedItem.equipLoc and ENCHANT_SLOT_MAP[parsedItem.equipLoc]
+    if not allowedSlots then return nil end
+    -- Wands (subClassID 19) cannot take scopes
+    if parsedItem.equipLoc == "INVTYPE_RANGEDRIGHT" and parsedItem.subClassID == 19 then
+        return nil
+    end
+
+    local w = scale.weights
+    local bestName, bestScore = nil, 0
+    for i = 1, #catalog do
+        local e = catalog[i]
+        if allowedSlots[e.slot] then
+            local sc = (e.stats and Heuristics.ScoreStats(e.stats, w) or 0)
+                + (e.procDps or 0) * (w.ProcDps or 0)
+                + (e.procHps or 0) * (w.ProcHps or 0)
+            if sc > bestScore then
+                bestScore = sc
+                bestName = e.name
+            end
+        end
+    end
+    if not bestName or bestScore <= 0.05 then return nil end
+    if config and config.normalizeValues then
+        bestScore = bestScore / getScaleNormFactor(scale)
+    end
+    return { name = bestName, score = bestScore }
+end
+
 local function getEquippedSnapshot(classFile, ignoreEnchants)
     local getInvLink = GetInventoryItemLink
     for slot = 1, 18 do
@@ -986,6 +1046,11 @@ function Engine.EvaluateItem(itemLink, tooltipData, isEquippedInspect, tooltipFr
             end
         end
 
+        local bestEnchant = nil
+        if itemUsable and config and config.showEnchantRecs ~= false then
+            bestEnchant = Engine.GetBestEnchant(parsedItem, scale, config)
+        end
+
         return {
             scale           = scale,
             baseScore       = baseOut,
@@ -1002,6 +1067,7 @@ function Engine.EvaluateItem(itemLink, tooltipData, isEquippedInspect, tooltipFr
             hasUnparsed     = effRes.hasUnparsed,
             unparsedEffects = parsedItem.unparsedEffects,
             sourceTag       = effRes.sourceTag,
+            bestEnchant     = bestEnchant,
         }
     end
 

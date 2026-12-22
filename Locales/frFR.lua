@@ -280,3 +280,6 @@ L["Add two items above to compare stats and scores."] = "Ajoutez deux objets ci-
 L["Loading item..."] = "Chargement..."
 L["Stat"] = "Statistique"
 L["Diff (B vs A)"] = "Diff (B vs A)"
+L["Show best enchant recommendation"] = "Afficher le meilleur enchantement"
+L["Displays the highest-scoring enchant for this slot and spec on tooltips."] = "Affiche l'enchantement le mieux noté pour cet emplacement et cette spé dans l'infobulle."
+L["Best Enchant: %s (%+.1f)"] = "Meilleur enchant. : %s (%+.1f)"

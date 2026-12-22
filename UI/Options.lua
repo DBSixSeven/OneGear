@@ -350,6 +350,7 @@ local function buildScalesPage(panel)
         { L["Hide unusable items (when Shift held)"], L["Suppress OneGear lines on armor or weapons your class cannot equip."], "hideUnusableItems", false },
         { L["Normalize scale scores (sum weights to 1.0)"], L["Divides displayed scores by each scale's total weight (like Pawn's Normalize values) so scores across specs and imported strings share a comparable scale."], "normalizeValues", false },
         { L["Ignore enchants & gems when comparing"], L["Strips enchants and socketed gems from items during evaluation so unenchanted drops compare fairly against your enchanted gear."], "ignoreEnchantsAndGems", false },
+        { L["Show best enchant recommendation"], L["Displays the highest-scoring enchant for this slot and spec on tooltips."], "showEnchantRecs", true },
     }
     for i, d in ipairs(defs) do
         local key, defVal = d[3], d[4]
@@ -368,7 +369,7 @@ local function buildScalesPage(panel)
             end,
             540
         )
-        r:SetPoint("TOPLEFT", 6, -212 - (i - 1) * 24)
+        r:SetPoint("TOPLEFT", 6, -210 - (i - 1) * 21)
         rows[i] = r
     end
 

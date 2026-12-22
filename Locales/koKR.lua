@@ -280,3 +280,6 @@ L["Add two items above to compare stats and scores."] = "능력치와 점수를 
 L["Loading item..."] = "아이템 불러오는 중..."
 L["Stat"] = "능력치"
 L["Diff (B vs A)"] = "차이 (B vs A)"
+L["Show best enchant recommendation"] = "최적 마법부여 추천 표시"
+L["Displays the highest-scoring enchant for this slot and spec on tooltips."] = "툴팁에 해당 부위와 전문화에 가장 점수가 높은 마법부여를 표시합니다."
+L["Best Enchant: %s (%+.1f)"] = "추천 마부: %s (%+.1f)"

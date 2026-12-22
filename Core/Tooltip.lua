@@ -195,6 +195,11 @@ local function onTooltipItem(tooltip, data)
             tooltip:AddLine("  " .. table_concat(parts, " |cff777777|||r "), 0.78, 0.78, 0.78)
         end
 
+        if config.showEnchantRecs ~= false and res.bestEnchant then
+            tooltip:AddLine("  " .. string_format(L["Best Enchant: %s (%+.1f)"], res.bestEnchant.name, res.bestEnchant.score),
+                0.55, 0.88, 0.88)
+        end
+
         if showDetails then
             for _, line in ipairs(res.breakdown) do
                 tooltip:AddLine("    • " .. line, 0.65, 0.85, 0.95)

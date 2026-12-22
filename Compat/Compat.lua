@@ -29,6 +29,7 @@
 ---@field autoFollowSpec? boolean
 ---@field normalizeValues? boolean
 ---@field ignoreEnchantsAndGems? boolean
+---@field showEnchantRecs? boolean
 
 ---@class OneGearScale
 ---@field scaleKey string
@@ -111,6 +112,7 @@
 ---@field unparsedEffects string[]
 ---@field sourceTag? string
 ---@field tokenRewardName? string
+---@field bestEnchant? table
 
 ---@class OneGearEvalBundle
 ---@field parsed OneGearParsedItem
@@ -164,7 +166,7 @@ local string_sub = string.sub
 local string_match = string.match
 
 OG.ADDON_NAME = ADDON_NAME
-OG.VERSION = "1.1.11"
+OG.VERSION = "1.1.12"
 OG.LOGO_TEXTURE = "Interface\\AddOns\\OneGear\\Textures\\Logo"
 
 local Compat = {}

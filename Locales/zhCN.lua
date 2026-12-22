@@ -280,3 +280,6 @@ L["Add two items above to compare stats and scores."] = "在上方放入两件�
 L["Loading item..."] = "正在加载物品..."
 L["Stat"] = "属性"
 L["Diff (B vs A)"] = "差值 (B vs A)"
+L["Show best enchant recommendation"] = "显示最佳附魔推荐"
+L["Displays the highest-scoring enchant for this slot and spec on tooltips."] = "在鼠标提示中显示该部位与专精评分最高的附魔。"
+L["Best Enchant: %s (%+.1f)"] = "最佳附魔: %s (%+.1f)"

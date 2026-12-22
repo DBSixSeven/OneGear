@@ -1,5 +1,8 @@
 # OneGear Changelog
 
+## 1.1.12
+- **Best Enchant Recommendations (Forever & Retail):** Tooltips now recommend the highest-scoring enchant for each enchantable slot based on your active spec's stat weights (covering 94 WoW Forever enchants and Retail Midnight enchants), toggleable via **"Show best enchant recommendation"** in `/og` and **Settings → AddOns → OneGear** across all 11 languages.
+
 ## 1.1.11
 - **Complete Multi-Language UI Translations:** Localized all newer settings, Forever Hit/Expertise cap controls, and the **Compare** tab across all 11 supported client languages (`deDE`, `frFR`, `esES`/`esMX`, `ptBR`, `itIT`, `ruRU`, `koKR`, `zhCN`, `zhTW`, and `enUS`/`enGB`).
 

@@ -280,3 +280,6 @@ L["Add two items above to compare stats and scores."] = "Добавьте два
 L["Loading item..."] = "Загрузка..."
 L["Stat"] = "Характеристика"
 L["Diff (B vs A)"] = "Разница (B к A)"
+L["Show best enchant recommendation"] = "Показывать лучшие чары"
+L["Displays the highest-scoring enchant for this slot and spec on tooltips."] = "Показывает в подсказке лучшие по весам чары для этого слота и специализации."
+L["Best Enchant: %s (%+.1f)"] = "Лучшие чары: %s (%+.1f)"

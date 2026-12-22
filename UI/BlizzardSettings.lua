@@ -186,6 +186,9 @@ function BlizzardSettings.Initialize()
     createCheck("ignoreEnchantsAndGems", L["Ignore enchants & gems when comparing"], false,
         L["Strips enchants and socketed gems from items during evaluation so unenchanted drops compare fairly against your enchanted gear."],
         invalidateWithArrows)
+    createCheck("showEnchantRecs", L["Show best enchant recommendation"], true,
+        L["Displays the highest-scoring enchant for this slot and spec on tooltips."],
+        invalidateNoArrows)
 
     createCheck("autoFollowSpec", L["Save & switch scales per spec"], true,
         L["Remembers your checked Class & Custom Scales separately for each specialization / dual spec and switches automatically when you change spec."],
