@@ -1,5 +1,8 @@
 # OneGear Changelog
 
+## 1.1.13
+- **Updated WoW Forever Item Data:** Synced the latest Forever stat weights, curated item data, and item effect updates, and added effect recognition for *Stalvan's Reaper* (`Lowers the Attack Power of the target by 40 for 1 minute.`).
+
 ## 1.1.12
 - **Best Enchant Recommendations (Forever & Retail):** Tooltips now recommend the highest-scoring enchant for each enchantable slot based on your active spec's stat weights (covering 94 WoW Forever enchants and Retail Midnight enchants), toggleable via **"Show best enchant recommendation"** in `/og` and **Settings → AddOns → OneGear** across all 11 languages.
 
